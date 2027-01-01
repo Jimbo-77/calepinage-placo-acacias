@@ -1,18 +1,7 @@
 // Ce qu'il y a derrière les plaques : couches des parois, ossature, isolant, film et fourreaux. Unités : mètres.
 import { PANS, PLAFONDS, TYPES, PLAQUE } from "./donnees.js";
 import { morceaux } from "./calepinage.js";
-import { POINTS as PLAN } from "./points.js";
-
-// Points déplacés par rapport au plan électrique, à reporter dessus : [nom, x d'origine, x, y]
-const DEPLACES = [
-  ["Éclairage de la chambre", 1.81, 1.81, 2.42], // libère le joint de plaque
-  ["Éclairage du dégagement", 4.14, 4.14, 4.65], // libère le joint de plaque
-  ["Éclairage du WC", 5.44, 5.49, 3.66], // libère la fourrure
-  ["Hotte", 9.75, 9.75, 2.84], // libère la fourrure, vers la plaque de cuisson
-  ["Prise de la chambre", .88, .52, .27], // de chaque côté du lit (0,77 à 2,37 m), à 25 cm du bord
-  ["Prise de la chambre", 2.56, 2.61, .27],
-];
-const POINTS = PLAN.map(p => { const d = DEPLACES.find(q => q[0] === p.nom && q[1] === p.x); return d ? { ...p, x: d[2], y: d[3] } : p; });
+import { POINTS } from "./points.js";
 
 const PL = PLAQUE.e, r3 = v => Math.round(v * 1000) / 1000;
 export const PAN = Object.fromEntries(PANS.map(p => [p.id, p]));
