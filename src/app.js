@@ -151,7 +151,7 @@ function fiche() {
   }
   const w = MUR[E.mur], P = pieces.filter(p => p.pan === w.id), p = E.piece; let h = `<button id="retour" type="button">Tous les murs</button><p class="lieu">${w.piece}, ${NIV[w.niv].toLowerCase()}</p><h2>${w.nom}</h2>` + elevation(w);
   if (p) {
-    const ent = !p.tab && p.cel.length === 1, d = p.plaf ? [Math.max(p.l, p.h), Math.min(p.l, p.h)] : [p.h, p.l], dec = p.tab ? "Bande de tableau" : ent ? (d[0] > 2.999 && d[1] > 1.199 ? "Plaque entière" : "Coupe droite") : "Découpe autour d'une ouverture ou d'un angle";
+    const ent = !p.tab && p.aire > p.l * p.h - .001, d = p.plaf ? [Math.max(p.l, p.h), Math.min(p.l, p.h)] : [p.h, p.l], dec = p.tab ? "Bande de tableau" : ent ? (d[0] > 2.999 && d[1] > 1.199 ? "Plaque entière" : "Coupe droite") : "Découpe autour d'une ouverture ou d'un angle";
     h += `<h3><i style="background:${CSS[p.type]}"></i>Plaque ${p.num}</h3>` + liste([["Type", TYPES[p.type].nom], ["Dimensions", `${cm(d[0])} × ${cm(d[1])} cm`], ["Découpe", dec], ["Épaisseur", p.nbc > 1 ? (p.couche ? "2e, visible" : "1re, cachée") : "Unique"], ["Débitée dans", `${TYPES[p.type].court} n° ${p.stock}`], ["Partage cette plaque", pieces.filter(q => q !== p && q.type === p.type && q.stock === p.stock).map(q => q.num).join(", ") || "Aucun autre morceau"]]);
   }
   const mm = w.r ? null : w.z1 - w.z0 > 2.9 ? "Coupe les plaques 1 cm plus court que la hauteur, avec une cale en pied." : null;
