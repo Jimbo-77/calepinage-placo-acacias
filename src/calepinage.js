@@ -2,7 +2,7 @@ import { PANS, PLAFONDS, PLAQUE, TYPES, TABLEAU } from "./donnees.js";
 const E = 1e-6, r3 = v => Math.round(v * 1000) / 1000;
 
 // Découpe un rectangle [a0,b0,a1,b1] selon une zone (inclus) moins des trous : renvoie des morceaux d'un seul tenant.
-function morceaux(R, inclus, trous) {
+export function morceaux(R, inclus, trous) {
   const us = new Set([R[0], R[2]]), vs = new Set([R[1], R[3]]);
   for (const q of [...inclus, ...trous]) {
     for (const u of [q[0], q[2]]) if (u > R[0] + E && u < R[2] - E) us.add(r3(u));
@@ -26,7 +26,7 @@ function morceaux(R, inclus, trous) {
   return out;
 }
 // Position des joints verticaux : évite les jambages, les languettes et les joints de l'autre couche ou de l'autre face.
-function joints(a0, a1, trous, eviter) {
+function joints(a0, a1, trous, eviter, pas) {
   const L = a1 - a0; if (L <= PLAQUE.l + E) return [];
   let best;
   for (let p = .2; p <= PLAQUE.l + E; p += .05) {
@@ -35,7 +35,7 @@ function joints(a0, a1, trous, eviter) {
     if (p < .3) c += 4; if (fin < .3) c += 6; c += (PLAQUE.l - p) * .3;
     for (const a of j) {
       for (const t of trous) for (const b of [t.a0, t.a1]) if (b > a0 + E && b < a1 - E && Math.abs(a - b) < .2 - E) c += 20;
-      for (const e of eviter) { const d = Math.abs(a - e.a); if (d < e.d) c += e.p; }
+      for (const e of eviter) { const d = Math.abs(a - e.a); if (d < e.d) c += e.p; const m = d / pas; if (Math.abs(m - Math.round(m)) * pas > .03) c += 4; }
     }
     if (!best || c < best.c - E) best = { c, j };
   }
@@ -49,7 +49,7 @@ export function calepiner() {
     const g = w.g ? (groupes[w.g] ||= []) : []; let prec = [];
     w.couches.forEach((type, k) => {
       const ev = [...prec.map(a => ({ a, d: .4, p: 9 })), ...g.map(a => ({ a, d: .2, p: 3 }))];
-      const j = w.forcer?.[k] || joints(w.a0, w.a1, w.trous, ev); prec = j;
+      const j = w.forcer?.[k] || joints(w.a0, w.a1, w.trous, ev, w.couches[0] === "pho" ? .6 : .4); prec = j;
       const B = [w.a0, ...j, w.a1]; let n = 0;
       // Au-dessus de 3,00 m, une plaque ne couvre plus la hauteur : raccord horizontal en haut
       const Zs = [w.z0]; for (let z = w.z0 + PLAQUE.h; z < w.z1 - E; z += PLAQUE.h) Zs.push(z); Zs.push(w.z1);
@@ -65,11 +65,11 @@ export function calepiner() {
       if (t.a0 > w.a0 + E) ajt("g", t.z1 - t.z0); if (t.a1 < w.a1 - E) ajt("d", t.z1 - t.z0); ajt("h", t.a1 - t.a0); if (t.z0 > 0) ajt("b", t.a1 - t.a0);
     });
   }
-  for (const c of PLAFONDS) { // plaques en longueur selon x, rangées décalées
+  for (const c of PLAFONDS) { // plaques en longueur, rangées décalées de 1,80 m pour que chaque joint tombe sur une fourrure (tous les 60 cm)
     const x0 = Math.min(...c.r.map(r => r[0])), y0 = Math.min(...c.r.map(r => r[1])), x1 = Math.max(...c.r.map(r => r[2])), y1 = Math.max(...c.r.map(r => r[3]));
     const parY = c.petit || (y1 - y0 > x1 - x0), [u0, u1, v0, v1] = parY ? [y0, y1, x0, x1] : [x0, x1, y0, y1]; let n = 0, rang = 0;
     for (let v = v0; v < v1 - E; v += PLAQUE.l, rang++) {
-      const U = [u0]; if (u1 - u0 > PLAQUE.h + E) for (let u = u0 + (rang % 2 ? PLAQUE.h / 2 : PLAQUE.h); u < u1 - E; u += PLAQUE.h) U.push(r3(u)); U.push(u1);
+      const U = [u0]; if (u1 - u0 > PLAQUE.h + E) for (let u = u0 + (rang % 2 ? 1.8 : PLAQUE.h); u < u1 - E; u += PLAQUE.h) U.push(r3(u)); U.push(u1);
       for (let i = 0; i < U.length - 1; i++) {
         const R = parY ? [v, U[i], Math.min(v + PLAQUE.l, v1), U[i + 1]] : [U[i], v, U[i + 1], Math.min(v + PLAQUE.l, v1)];
         for (const m of morceaux(R.map(r3), c.r, c.sauf)) ajouter(m, { pan: c.id, type: c.type, couche: 0, nbc: 1, plaf: 1, parY, num: `${c.id}-${++n}` });

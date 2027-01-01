@@ -1,6 +1,6 @@
 # Calepinage placo
 
-Maquette 3D de la maison avec le calepinage des plaques de plâtre : type, dimensions et découpe de chaque plaque.
+Maquette 3D de la maison avec le calepinage des plaques de plâtre (type, dimensions, découpe) et ce qu'il y a derrière : ossature, isolant, film et fourreaux. L'épaisseur de chaque mur est affichée, avec sa coupe.
 
 ## Voir la page
 
@@ -10,6 +10,8 @@ Ouvrir `index.html` dans un navigateur, ou activer GitHub Pages sur la branche `
 
 - `src/donnees.js` : murs, plafonds, ouvertures, hauteurs (`H` pour la maison, `H_EXT` pour l'extension) et types de plaque.
 - `src/calepinage.js` : position des joints, découpes et répartition dans des plaques de 3,00 × 1,20 m.
+- `src/derriere.js` : couches et épaisseur des murs, ossature, trajet des fourreaux.
+- `src/points.js` : points électriques repris de `plan.html`, dans le dépôt `tableau-electrique-acacias`. Toute modification de ce plan est à reporter ici.
 - `src/app.js` et `src/page.html` : vue 3D et interface.
 
 Puis reconstruire `index.html` :
@@ -21,11 +23,14 @@ npm run build
 
 ## Règles appliquées
 
-- Plaques posées à la verticale, sans joint à moins de 20 cm d'un montant de porte ou de fenêtre (19 cm sur un mur).
+- Plaques posées à la verticale, sans joint à moins de 20 cm d'un montant de porte ou de fenêtre (19 cm à un endroit).
+- Un montant ou une fourrure derrière chaque joint vertical.
 - Joints décalés d'une épaisseur à l'autre, et d'une face à l'autre quand c'est possible.
 - Une plaque entière, sans joint, derrière la TV.
 
 ## Limites
+
+Le trajet et la hauteur des fourreaux sont une proposition, pas un plan d'exécution. L'eau et le chauffage ne sont pas dessinés.
 
 Cotes relevées sur les plans : rez-de-chaussée indice C, étage indice B (mesuré sur image). Plusieurs hauteurs de fenêtres, la retombée du linteau et la hauteur de l'extension sont supposées. Mesurer sur place avant de découper.
 

@@ -2,13 +2,16 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PANS, PLAFONDS, TYPES, PLAQUE, TABLEAU, H, FAUX_PLAFOND } from "./donnees.js";
 import { calepiner } from "./calepinage.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { OUVRAGES, OUV, PAN, coupe, volumes, fourrures, fourreaux, epaisseur } from "./derriere.js";
 
 const $ = s => document.querySelector(s), fr = (v, d = 2) => v.toFixed(d).replace(".", ","), cm = v => String(Math.round(v * 1000) / 10).replace(".", ",");
-const { pieces, debit } = calepiner();
+const { pieces, debit } = calepiner(), VOL = volumes(pieces), FOUR = fourreaux();
+const DER = { cou: ["Fourreaux 230 V", "#d8412f"], net: ["Réseau, TV, fibre", "#1d8a4e"], att: ["Gaines en attente", "#8a5cd6"], film: ["Film", "#35b3c9"], lai: ["Isolant", "#efcf57"], oss: ["Ossature", "#8b959b"] };
 const MUR = Object.fromEntries([...PANS, ...PLAFONDS].map(p => [p.id, p])), NIV = ["Rez-de-chaussée", "Étage"];
 const COUL = { std: 0xd9d3c4, hyd: 0x6fb487, pho: 0x6b9fd6, hab: 0xe08a3c }, CSS = { std: "#d9d3c4", hyd: "#6fb487", pho: "#6b9fd6", hab: "#e08a3c" };
 const DZ = 3.3, ECART = 1.6; // hauteur d'étage, écart de la vue éclatée
-const E = { niv: 0, types: new Set(Object.keys(TYPES)), couche: "vis", plaf: false, num: true, mob: false, mode: "orbite", mur: null, piece: null, place: null };
+const E = { niv: 0, types: new Set(Object.keys(TYPES)), couche: "vis", der: new Set(Object.keys(DER)), ouverts: new Set(), four: null, ep: true, plaf: false, num: true, mob: false, mode: "orbite", mur: null, piece: null, place: null };
 
 // ---------- Scène
 const toile = $("#scene"), rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true });
@@ -22,6 +25,7 @@ const fond = () => { scene.background = new THREE.Color(estSombre() ? 0x1b1d1a :
 
 const noir = new THREE.LineBasicMaterial({ color: 0x23251f }), blanc = new THREE.LineBasicMaterial({ color: 0xd1232a });
 const mats = Object.fromEntries(Object.entries(COUL).map(([k, c]) => [k, new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })]));
+const clairs = Object.fromEntries(Object.entries(COUL).map(([k, c]) => [k, new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, transparent: true, opacity: .2, depthWrite: false })]));
 const choisi = new THREE.MeshLambertMaterial({ color: 0xffe14d, emissive: 0x6b5400, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
 
 // Panneau : f(u, v) donne le point 3D
@@ -53,6 +57,38 @@ for (const p of pieces) {
   m.userData.p = p; o.add(m, l); if (lab) o.add(lab); Object.assign(p, { o, m, li: l, lab }); groupes[p.pan].add(o);
 }
 
+// ---------- Derrière les plaques
+const md = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o }), MD = { lai: md(DER.lai[1], { transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide }), film: md(DER.film[1], { transparent: true, opacity: .82, depthWrite: false, side: THREE.DoubleSide }), oss: md(0xa3adb3), cou: md(DER.cou[1]), net: md(DER.net[1]), att: md(DER.att[1]), huis: md(0xefece2), sel: new THREE.MeshBasicMaterial({ color: 0xe5007d, depthTest: false, transparent: true }) };
+const TRANCHE = { ...Object.fromEntries(Object.keys(COUL).map(k => [k, mats[k]])), lai: md(DER.lai[1]), vid: md(0xf7f6f0), film: md(DER.film[1]) };
+// pavé : u le long du mur, t dans l'épaisseur, v en hauteur
+const pave = (axe, u0, u1, t0, t1, v0, v1) => { const g = new THREE.BoxGeometry(...(axe === "x" ? [u1 - u0, v1 - v0, t1 - t0] : [t1 - t0, v1 - v0, u1 - u0])); g.translate(axe === "x" ? (u0 + u1) / 2 : (t0 + t1) / 2, (v0 + v1) / 2, axe === "x" ? (t0 + t1) / 2 : (u0 + u1) / 2); return g; };
+const DEDANS = [], HUIS = [], EPS = [], BOUTS = {};
+const met = (gs, m, par, u) => { if (!gs.length) return null; const x = new THREE.Mesh(mergeGeometries(gs), m); gs.forEach(g => g.dispose()); Object.assign(x.userData, u); if (!u.clic) x.raycast = () => { }; par.add(x); return x; };
+const tige = (a, b, d) => { const A = new THREE.Vector3(a[0], a[2], a[1]), B = new THREE.Vector3(b[0], b[2], b[1]), L = A.distanceTo(B), g = new THREE.CylinderGeometry(d / 2, d / 2, L, 8, 1); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); return g; };
+const coude = (a, d) => { const g = new THREE.SphereGeometry(d / 2, 8, 6); g.translate(a[0], a[2], a[1]); return g; };
+for (const v of VOL) {
+  const o = v.o, par = o.cloison ? etages[o.niv] : groupes[o.id], B = (c, t) => pave(o.axe, c[0], c[2], t[0], t[1], c[1], c[3]);
+  const mets = (k, gs, clic) => { const m = met(gs, MD[k], par, { k, o, clic }); if (m) DEDANS.push(m); };
+  mets("oss", [...v.mont, ...v.rails].map(c => B(c, v.os)));
+  if (v.la) mets("lai", v.plein.map(c => B(c, v.la)), 1);
+  if (v.film !== null) mets("film", v.plein.map(c => B(c, [v.film - .0004, v.film + .0004])));
+  // Tranche colorée au-dessus du mur et au sol : l'épaisseur et ses couches
+  const w = o.pan, cp = coupe(o.cloison ? PAN[o.A[0]] : w).couches.filter(c => c.mm), T = cp.reduce((s, c) => s + c.mm, 0), dir = o.cloison ? 1 : -w.n, t0 = o.cloison ? o.c0 : w.at, E0 = o.c1 - o.c0;
+  let t = 0; for (const c of cp) { const a = t0 + dir * t / T * E0, b = t0 + dir * (t + c.mm) / T * E0; t += c.mm; const s = [Math.min(a, b), Math.max(a, b)]; met([pave(o.axe, o.a0, o.a1, ...s, o.z1, o.z1 + .006)], TRANCHE[c.k], par, {}); if (!o.z0) for (const [x, y] of o.trous.filter(q => !q.z0).reduce((S, q) => S.flatMap(([x, y]) => [[x, Math.min(y, q.a0)], [Math.max(x, q.a1), y]].filter(([x, y]) => y - x > .01)), [[o.a0, o.a1]])) met([pave(o.axe, x, y, ...s, 0, .012)], TRANCHE[c.k], etages[o.niv], {}); }
+  if (o.cloison) { // huisseries et bouts de cloison
+    const e = .004, gs = []; for (const q of o.trous) gs.push(pave(o.axe, q.a0 - e, q.a0 + e, o.c0, o.c1, q.z0, q.z1), pave(o.axe, q.a1 - e, q.a1 + e, o.c0, o.c1, q.z0, q.z1), pave(o.axe, q.a0, q.a1, o.c0, o.c1, q.z1 - e, q.z1 + e));
+    for (const f of o.fin) { const u = f ? o.a1 : o.a0; gs.push(pave(o.axe, u - e, u + e, o.c0, o.c1, 0, o.z1)); } const m = met(gs, MD.huis, par, { o }); if (m) HUIS.push(m);
+  }
+  if (o.a1 - o.a0 > .9) { const s = panneau(cm(epaisseur(o) / 1000) + " cm"), u = (o.a0 + o.a1) / 2, k = (o.c0 + o.c1) / 2; s.position.set(o.axe === "x" ? u : k, o.z1 + .2, o.axe === "x" ? k : u); par.add(s); EPS.push(s); }
+}
+function panneau(t) { const c = document.createElement("canvas"); c.width = 220; c.height = 72; const x = c.getContext("2d"); x.fillStyle = "#1c1e19"; x.beginPath(); x.roundRect(2, 2, 216, 68, 14); x.fill(); x.font = "600 42px Barlow,system-ui,sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(t, 110, 38); const T = new THREE.CanvasTexture(c); T.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: T, depthTest: false, sizeAttenuation: false })); s.scale.set(.05, .0164, 1); s.renderOrder = 5; s.raycast = () => { }; return s; }
+for (const { c, B } of fourrures()) { const m = met(B.map(q => pave("x", q[0], q[2], q[1], q[3], c.z + .0125, c.z + .03)), MD.oss, etages[c.niv], { k: "oss", plaf: 1 }); if (m) DEDANS.push(m); }
+for (const f of FOUR) {
+  f.m = []; const G = {}; for (const s of f.segs) (G[s.n + "|" + s.loc] ||= []).push(s);
+  for (const [k, S] of Object.entries(G)) { const [n, loc] = k.split("|"), d = Math.max(.018, f.d / 1000), m = met(S.flatMap(s => [tige(s.a, s.b, d), coude(s.a, d), coude(s.b, d)]), MD[f.fam], etages[+n], { k: f.fam, f, loc, clic: 1 }); DEDANS.push(m); f.m.push(m); }
+  for (const p of f.dessert) if (p.nrm) { const q = p.pos, h = .034, e = .02, g = new THREE.BoxGeometry(p.nrm[0] ? .04 : h * 2, h * 2, p.nrm[1] ? .04 : h * 2); g.translate(q[0] - p.nrm[0] * e, q[2], q[1] - p.nrm[1] * e); const m = met([g], MD[f.fam], etages[p.n], { k: f.fam, f, loc: OUV[p.pan].id, clic: 1 }); DEDANS.push(m); f.m.push(m); }
+}
+
 // ---------- Décor : maçonnerie au sol, dalles, repères
 const gris = new THREE.MeshLambertMaterial({ color: 0x8c8f86 }), dalle = new THREE.MeshLambertMaterial({ color: 0xc9cbc2 }), bois = new THREE.MeshLambertMaterial({ color: 0xb9a98c }), ecran = new THREE.MeshLambertMaterial({ color: 0x1b1c1e }), meuble = new THREE.MeshLambertMaterial({ color: 0xf4f4f0 }), vitre = new THREE.MeshLambertMaterial({ color: 0x9fc4d8, transparent: true, opacity: .35, side: THREE.DoubleSide, depthWrite: false });
 const boite = (n, x0, y0, x1, y1, z0, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0), m); b.position.set((x0 + x1) / 2, (z0 + z1) / 2, (y0 + y1) / 2); etages[n].add(b); return b; };
@@ -70,13 +106,19 @@ for (const w of PANS) for (const t of w.trous) if (t.fen || (w.fac && t.a1 - t.a
 
 // ---------- Affichage
 const visible = p => {
-  const w = MUR[p.pan]; if (!E.types.has(p.type)) return false; if (p.plaf && !E.plaf) return false; if (p.tab) return E.couche === "vis";
-  return E.couche === "vis" ? p.couche === p.nbc - 1 : p.couche === 0;
+  if (!E.types.has(p.type) || E.couche === "sans" || E.ouverts.has(p.pan)) return false; if (p.plaf && !E.plaf) return false; if (p.tab) return E.couche !== "pre";
+  return E.couche !== "pre" ? p.couche === p.nbc - 1 : p.couche === 0;
 };
+const ouvert = () => E.couche === "trans" || E.couche === "sans";
+function dedans() { // ce qui se voit derrière les plaques
+  const tout = ouvert(), ouv = o => tout || (o && o.pans.some(p => E.ouverts.has(p)));
+  for (const m of DEDANS) { const u = m.userData, s = u.f && E.four === u.f; m.visible = s || (!(u.f && E.four) && E.der.has(u.k) && (u.plaf ? tout : u.f ? (["plaf", "sol", "mac"].includes(u.loc) ? tout : ouv(u.loc === "GT" ? OUV.GT : OUVRAGES.find(o => o.id === u.loc))) : ouv(u.o))); if (u.f) { m.material = s ? MD.sel : MD[u.k]; m.renderOrder = s ? 4 : 0; } }
+  for (const m of HUIS) m.visible = !ouv(m.userData.o) || E.couche === "trans"; for (const s of EPS) s.visible = E.ep && E.mode !== "visite";
+}
 function maj() {
   etages[0].visible = E.niv !== 1; etages[1].visible = E.niv !== 0; etages[1].position.y = E.niv === 2 ? DZ + ECART : 0;
-  for (const p of pieces) { p.o.visible = visible(p); const s = E.piece === p, mu = E.mur === p.pan; p.m.material = s ? choisi : mats[p.type]; p.li.material = mu ? blanc : noir; if (p.lab) p.lab.visible = E.num; }
-  mobilier.forEach(m => m.visible = E.mob);
+  for (const p of pieces) { p.o.visible = visible(p); const s = E.piece === p, mu = E.mur === p.pan; p.m.material = s ? choisi : (E.couche === "trans" ? clairs : mats)[p.type]; p.li.material = mu ? blanc : noir; if (p.lab) p.lab.visible = E.num; }
+  mobilier.forEach(m => m.visible = E.mob); dedans();
   sale = true;
 }
 // En vue d'ensemble, un mur vu de dos s'efface pour laisser voir l'intérieur.
@@ -103,23 +145,30 @@ function orbite(v) {
 const chip = (b, on) => b.setAttribute("aria-pressed", on);
 function boutons() {
   document.querySelectorAll("#niv button").forEach(b => chip(b, +b.dataset.v === E.niv)); document.querySelectorAll("#couche button").forEach(b => chip(b, b.dataset.v === E.couche));
-  document.querySelectorAll("#legende button").forEach(b => chip(b, E.types.has(b.dataset.t))); chip($("#plaf"), E.plaf); chip($("#num"), E.num); chip($("#mob"), E.mob);
+  document.querySelectorAll("#legende button").forEach(b => chip(b, E.types.has(b.dataset.t))); chip($("#plaf"), E.plaf); chip($("#num"), E.num); chip($("#mob"), E.mob); chip($("#ep"), E.ep);
+  const d = ouvert() || E.ouverts.size > 0; $("#derriere").hidden = !d; document.querySelectorAll("#derriere button").forEach(b => chip(b, E.der.has(b.dataset.d)));
   document.querySelectorAll("#lieux button").forEach(b => chip(b, b.dataset.l === E.place)); document.body.classList.toggle("visite", E.mode === "visite");
 }
 $("#legende").innerHTML = Object.entries(TYPES).map(([k, t]) => `<button data-t="${k}" aria-pressed="true"><i style="background:${CSS[k]}"></i>${t.nom}</button>`).join("");
+$("#derriere").innerHTML = Object.entries(DER).map(([k, [n, c]]) => `<button data-d="${k}"><i style="background:${c}"></i>${n}</button>`).join("");
 $("#lieux").innerHTML = `<button data-v="ens">Vue d'ensemble</button><button data-v="haut">Vue de dessus</button><span class="sep"></span>` + Object.keys(LIEUX).map(l => `<button data-l="${l}">${l}</button>`).join("");
 addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.closest("#niv")) { E.niv = +b.dataset.v; fermer(); orbite(); }
   else if (b.closest("#couche")) { E.couche = b.dataset.v; if (E.piece && !visible(E.piece)) E.piece = null; maj(); fiche(); boutons(); }
   else if (b.closest("#legende")) { const t = b.dataset.t; E.types.has(t) ? E.types.delete(t) : E.types.add(t); maj(); boutons(); }
+  else if (b.closest("#derriere")) { const t = b.dataset.d; E.der.has(t) ? E.der.delete(t) : E.der.add(t); maj(); boutons(); }
+  else if (b.id === "ep") { E.ep = !E.ep; maj(); boutons(); }
+  else if (b.id === "ouvrir") { E.ouverts.has(E.mur) ? E.ouverts.delete(E.mur) : E.ouverts.add(E.mur); E.piece = null; maj(); fiche(true); boutons(); $("#ouvrir").focus(); }
+  else if (b.id === "refermer") { E.ouverts.clear(); maj(); fiche(); boutons(); }
+  else if (b.dataset.f) choisirFour(FOUR[+b.dataset.f], true);
   else if (b.id === "plaf") { E.plaf = !E.plaf; maj(); boutons(); } else if (b.id === "mob") { E.mob = !E.mob; maj(); boutons(); } else if (b.id === "num") { E.num = !E.num; maj(); boutons(); }
   else if (b.dataset.l) aller(b.dataset.l); else if (b.closest("#lieux")) orbite(b.dataset.v);
   else if (b.dataset.mur) choisirMur(b.dataset.mur, true); else if (b.id === "retour") fermer();
 });
-function fermer() { E.mur = E.piece = null; maj(); fiche(); }
+function fermer() { E.mur = E.piece = E.four = null; maj(); fiche(); }
 function choisirMur(id, vue) {
-  const w = MUR[id]; E.mur = id; E.piece = null; if (w.r) E.plaf = true;
+  const w = MUR[id]; E.mur = id; E.piece = E.four = null; if (w.r) E.plaf = true;
   if (vue) { if (E.mode === "visite" && E.niv === w.niv) { } else if (E.niv !== 2 && E.niv !== w.niv) { E.niv = w.niv; orbite(); } if (E.mode === "visite" && !w.r) regarder(w); else if (!w.r) { const g = groupes[id].userData, k = groupes[id].parent, L = Math.max(w.a1 - w.a0, 3); etages[1].position.y = E.niv === 2 ? DZ + ECART : 0; orb.target.copy(g.c).setY(1.4 + k.position.y); cam.position.copy(orb.target).addScaledVector(g.n, L * 1.15 + 1.6).add(new THREE.Vector3(0, 2.6, 0)); orb.update(); } }
   maj(); fiche(); boutons();
 }
@@ -127,7 +176,7 @@ function regarder(w) { const c = groupes[w.id].userData.c, d = Math.min(2.4, 1 +
 
 // Élévation cotée du mur, vu depuis la pièce
 function elevation(w) {
-  const vis = pieces.filter(p => p.pan === w.id && !p.tab && (w.r || (E.couche === "vis" ? p.couche === p.nbc - 1 : p.couche === 0)));
+  const vis = pieces.filter(p => p.pan === w.id && !p.tab && (w.r || (E.couche !== "pre" ? p.couche === p.nbc - 1 : p.couche === 0)));
   const k = 100, X0 = w.r ? Math.min(...w.r.map(r => r[0])) : w.a0, X1 = w.r ? Math.max(...w.r.map(r => r[2])) : w.a1, Y0 = w.r ? Math.min(...w.r.map(r => r[1])) : w.z0, Y1 = w.r ? Math.max(...w.r.map(r => r[3])) : w.z1;
   const mi = !w.r && miroir(w), x = v => (mi ? X1 - v : v - X0) * k, y = v => (w.r ? v - Y0 : Y1 - v) * k, W = (X1 - X0) * k, Hh = (Y1 - Y0) * k, t = Math.max(11, Math.min(22, Math.max(W / 24, Hh / 20)));
   let s = "";
@@ -135,31 +184,54 @@ function elevation(w) {
     const sel = E.piece === p; s += `<g class="pl" data-n="${p.num}" tabindex="0" role="button" aria-label="Plaque ${p.num}">` + p.cel.map(c => `<rect x="${Math.min(x(c[0]), x(c[2]))}" y="${Math.min(y(c[1]), y(c[3]))}" width="${(c[2] - c[0]) * k + .4}" height="${(c[3] - c[1]) * k + .4}" fill="${sel ? "#ffe14d" : CSS[p.type]}"/>`).join("") + p.bords.map(b => `<line x1="${x(b[0])}" y1="${y(b[1])}" x2="${x(b[2])}" y2="${y(b[3])}"/>`).join("");
     const c = p.cel.reduce((a, b) => (b[2] - b[0]) * (b[3] - b[1]) > (a[2] - a[0]) * (a[3] - a[1]) ? b : a), n = p.num.split("-")[1]; if ((c[2] - c[0]) * k > t * .8 && (c[3] - c[1]) * k > t) s += `<text x="${(x(c[0]) + x(c[2])) / 2}" y="${(y(c[1]) + y(c[3])) / 2 + t * .35}" font-size="${t}" class="n">${n}</text>`; s += "</g>";
   }
+  if (!w.r && (ouvert() || E.ouverts.has(w.id))) { // montants et fourreaux repérés sur l'élévation
+    const o = OUV[w.id], v = VOL.find(q => q.o === o); if (E.der.has("oss")) for (const m of v.mont) if (m[2] > X0 && m[0] < X1) s += `<rect class="mt" x="${Math.min(x(m[0]), x(m[2]))}" y="${y(m[3])}" width="${(m[2] - m[0]) * k}" height="${(m[3] - m[1]) * k}"/>`;
+    for (const f of FOUR) if (E.der.has(f.fam) || E.four === f) for (const q of f.segs) if (q.loc === o.id) { const i = w.axe === "x" ? 0 : 1, a = Math.max(X0, Math.min(X1, q.a[i])), b = Math.max(X0, Math.min(X1, q.b[i])); if ((q.a[i] < X0 && q.b[i] < X0) || (q.a[i] > X1 && q.b[i] > X1)) continue; s += `<line class="fr" x1="${x(a)}" y1="${y(q.a[2])}" x2="${x(b)}" y2="${y(q.b[2])}" style="stroke:${E.four === f ? "#e5007d" : DER[f.fam][1]};stroke-width:${Math.max(3, f.d / 6)}"/>`; }
+  }
   const bas = w.r ? [] : [...new Set(vis.flatMap(p => [p.bb[0], p.bb[2]]))].sort((a, b) => a - b);
   for (let i = 0; i < bas.length - 1; i++) { const a = x(bas[i]), b = x(bas[i + 1]), m = (a + b) / 2, l = Math.abs(a - b); s += `<path d="M${a} ${Hh + t * .5}v${t * .7}M${b} ${Hh + t * .5}v${t * .7}M${a} ${Hh + t * .85}H${b}" class="cote"/>`; if (l > t * 1.5) s += `<text x="${m}" y="${Hh + t * 2.2}" font-size="${t * .95}" class="c">${cm(bas[i + 1] - bas[i])}</text>`; }
-  return `<svg id="elev" viewBox="${-6} ${-6} ${W + 12} ${Hh + (w.r ? 12 : t * 2.8 + 6)}" role="img" aria-label="Élévation du mur">${s}</svg><p class="mut petit">${w.r ? "Vu de dessus, la façade rue est à gauche." : "Vu depuis la pièce. Cotes en cm."}</p>`;
+  return `<svg id="elev"${!w.r && (ouvert() || E.ouverts.has(w.id)) ? ' class="ouvert"' : ""} viewBox="${-6} ${-6} ${W + 12} ${Hh + (w.r ? 12 : t * 2.8 + 6)}" role="img" aria-label="Élévation du mur">${s}</svg><p class="mut petit">${w.r ? "Vu de dessus, la façade rue est à gauche." : "Vu depuis la pièce. Cotes en cm."}</p>`;
 }
 const liste = (a) => `<dl>${a.filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
-function fiche() {
-  const f = $("#fiche");
+const murDe = l => l === "GT" ? "GTL" : l === "plaf" ? "plafond" : l === "sol" ? "sol" : l === "mac" ? "mur maçonné" : null;
+function choisirFour(f, liste) { if (!liste || !E.mur) E.mur = null; E.piece = null; E.four = f; const N = new Set(f.m.map(m => etages.indexOf(m.parent))), v = N.size > 1 ? 2 : [...N][0]; if (liste && !E.mur && E.niv !== v) { E.niv = v; orbite(); } maj(); fiche(); boutons(); }
+const btF = (f, t) => `<button data-f="${f.id}"><i style="background:${DER[f.fam][1]}"></i><span>${f.nom}<small>${t}</small></span></button>`;
+function ficheFour(fr0) {
+  const w = E.mur && MUR[E.mur], mac = fr0.dessert.some(p => p.mac && !DEH(p)), d = fr0.dessert.filter(p => p.pos || p.t === "sup" || !p.t), notes = [fr0.note, fr0.colonne && "Il monte à l'étage dans la cloison entre la chambre et la salle d'eau, hors de la douche.", mac && "Une prise est sur le mur de droite, sans doublage : il faut une saignée.", fr0.d >= 20 && fr0.segs.some(s => OUV[s.loc]?.sys === "fac") && "Derrière les façades, le vide des fourrures fait environ 17 mm : ce diamètre ne passe pas sans avancer un peu la plaque."].filter(Boolean);
+  return `<button id="retour" type="button">${w ? "Fermer" : "Tous les murs"}</button><p class="lieu">Fourreau ${fr0.rep}</p><h2>${fr0.nom}</h2>` + liste([["Gaine", `Ø ${fr0.d} mm`], ["Contenu", fr0.cable], ["Longueur", fr0.long ? `Environ ${Math.ceil(fr0.long)} m` : null], ["Dessert", fr0.dessert.map(p => p.piece + (p.pan ? `, ${(PAN[p.pan].nom[0].toLowerCase() + PAN[p.pan].nom.slice(1))} (${p.pan})` : "")).filter((v, i, a) => a.indexOf(v) === i).join("<br>")]]) + notes.map(n => `<p>${n}</p>`).join("") + `<p class="mut petit">Trajet et hauteur proposés, à valider avant la pose. Longueur sans les réserves de câble.</p>`;
+}
+const DEH = p => p.piece === "Extérieur";
+function coupeH(w) { // coupe horizontale à l'échelle
+  const { total, couches } = coupe(w); if (!total) return `<h3>Épaisseur</h3><p>${w.petit ? "Une plaque de 12,5 mm." : "Plaque de 12,5 mm, puis fourrure de 18 mm. Faux plafond 8 cm sous le plafond existant."}</p>`;
+  const k = 300 / (total + 24), col = { ...CSS, lai: DER.lai[1], vid: "#f7f6f0", film: DER.film[1], mur: "#8c8f86" }; let x = 0, s = "";
+  couches.forEach((c, i) => { const l = c.k === "mur" ? 24 : c.mm; if (c.k === "film") s += `<line x1="${x * k}" x2="${x * k}" y1="0" y2="64" style="stroke:${col.film};stroke-width:3"/>`; else s += `<rect x="${x * k}" y="0" width="${l * k}" height="64" fill="${col[c.k]}"/>`; x += l; });
+  return `<h3>Épaisseur : ${cm(total / 1000)} cm</h3><svg id="coupe" viewBox="-2 -2 304 98" role="img" aria-label="Coupe du mur, ${cm(total / 1000)} cm">${s}<path d="M0 72v10M${total * k} 72v10M0 77H${total * k}" class="cote"/><text x="${total * k / 2}" y="95">${cm(total / 1000)} cm</text></svg><ol class="couches">${couches.map(c => `<li><i style="background:${col[c.k]}"></i><span>${c.nom}</span><b>${c.mm ? String(c.mm).replace(".", ",") + " mm" : ""}</b></li>`).join("")}</ol><p class="mut petit">De la pièce vers l'arrière.</p>`;
+}
+function dansMur(w) { // fourreaux qui passent dans ce mur, avec leur position
+  if (w.r) return ""; const o = OUV[w.id], i = w.axe === "x" ? 0 : 1, L = FOUR.map(f => { const S = f.segs.filter(s => s.loc === o.id && Math.max(s.a[i], s.b[i]) > w.a0 - .01 && Math.min(s.a[i], s.b[i]) < w.a1 + .01), V = [...new Set(S.filter(s => Math.abs(s.a[2] - s.b[2]) > .05).map(s => Math.round((miroir(w) ? w.a1 - s.a[i] : s.a[i] - w.a0) * 100)))].sort((a, b) => a - b); return S.length && [f, V]; }).filter(Boolean);
+  return `<h3>Fourreaux dans ce mur</h3>` + (L.length ? `<div class="four">${L.map(([f, V]) => btF(f, `Ø ${f.d}, ${V.length ? "à " + V.join(" et ") + " cm du bord gauche" : "à l'horizontale"}`)).join("")}</div>` : `<p>Aucun fourreau prévu ici.</p>`);
+}
+function fiche(garde) {
+  const f = $("#fiche"); if (E.four) { f.innerHTML = ficheFour(E.four); f.scrollTop = 0; return; }
   if (!E.mur) {
     const tot = Object.values(debit).reduce((s, d) => s + d.plaques, 0);
     const mu = n => { const P = {}; for (const w of [...PANS, ...PLAFONDS]) if (w.niv === n) (P[w.piece] ||= []).push(w); return Object.entries(P).map(([p, l]) => `<details><summary>${p}<span>${l.length}</span></summary>${l.map(w => `<button data-mur="${w.id}"><b>${w.id}</b>${w.nom}</button>`).join("")}</details>`).join(""); };
     f.innerHTML = `<h2>${tot} plaques à prévoir</h2><p>Touche une plaque dans la maison, ou choisis un mur ci-dessous, pour voir ses découpes.</p>
     <table><thead><tr><th>Plaque 3,00 × 1,20</th><th>Calepinage</th><th>Liste d'achat</th></tr></thead><tbody>${Object.entries(TYPES).map(([k, t]) => `<tr><td><i style="background:${CSS[k]}"></i>${t.nom}</td><td>${debit[k].plaques}</td><td>${t.liste}</td></tr>`).join("")}</tbody></table>
-    <p class="mut petit">Calepinage : chutes réutilisées au mieux, sans casse. Garde une marge.</p>` + [0, 1].filter(n => E.niv === 2 || E.niv === n).map(n => `<h3>${NIV[n]}</h3>${mu(n)}`).join("") + `<h3>Hypothèses</h3><p class="mut">Hauteur de 3,00 m partout, à confirmer dans l'extension. Hauteurs et allèges de plusieurs fenêtres supposées. Étage mesuré sur image, à 1 ou 2 cm près. Recoupe chaque mur sur place avant de découper.</p>`; return;
+    <p class="mut petit">Calepinage : chutes réutilisées au mieux, sans casse. Garde une marge.</p>` + [0, 1].filter(n => E.niv === 2 || E.niv === n).map(n => `<h3>${NIV[n]}</h3>${mu(n)}`).join("") + `<h3>Fourreaux</h3><p class="mut">Touche-en un pour suivre son trajet depuis la GTL.</p>` + [0, 1].filter(n => E.niv === 2 || E.niv === n).map(n => { const P = {}; for (const q of FOUR) if (q.n === n) (P[(q.dessert[0]?.piece || "Autres").replace("Dégagement et escalier", "Entrée").replace("Chambre 01", "Chambre")] ||= []).push(q); return Object.entries(P).map(([p, l]) => `<details><summary>${p}<span>${l.length}</span></summary><div class="four">${l.map(q => btF(q, `${q.rep}, Ø ${q.d}`)).join("")}</div></details>`).join(""); }).join("") + (E.ouverts.size ? `<button id="refermer" type="button">Remettre toutes les plaques</button>` : "") + `<h3>Hypothèses</h3><p class="mut">Les points électriques viennent de ton plan électrique. Le trajet des fourreaux et leur hauteur sont une proposition. L'eau et le chauffage ne sont pas dessinés. </p><p class="mut">Hauteur de 3,00 m partout, à confirmer dans l'extension. Hauteurs et allèges de plusieurs fenêtres supposées. Étage mesuré sur image, à 1 ou 2 cm près. Recoupe chaque mur sur place avant de découper.</p>`; return;
   }
-  const w = MUR[E.mur], P = pieces.filter(p => p.pan === w.id), p = E.piece; let h = `<button id="retour" type="button">Tous les murs</button><p class="lieu">${w.piece}, ${NIV[w.niv].toLowerCase()}</p><h2>${w.nom}</h2>` + elevation(w);
+  const w = MUR[E.mur], P = pieces.filter(p => p.pan === w.id), p = E.piece; let h = `<button id="retour" type="button">Tous les murs</button><p class="lieu">${w.piece}, ${NIV[w.niv].toLowerCase()}</p><h2>${w.nom}</h2>` + `<button id="ouvrir" type="button" aria-pressed="${E.ouverts.has(w.id)}">${E.ouverts.has(w.id) ? "Remettre les plaques" : "Ouvrir ce mur"}</button>` + elevation(w);
   if (p) {
     const ent = !p.tab && p.aire > p.l * p.h - .001, d = p.plaf ? [Math.max(p.l, p.h), Math.min(p.l, p.h)] : [p.h, p.l], dec = p.tab ? "Bande de tableau" : ent ? (d[0] > 2.999 && d[1] > 1.199 ? "Plaque entière" : "Coupe droite") : "Découpe autour d'une ouverture ou d'un angle";
     h += `<h3><i style="background:${CSS[p.type]}"></i>Plaque ${p.num}</h3>` + liste([["Type", TYPES[p.type].nom], ["Dimensions", `${cm(d[0])} × ${cm(d[1])} cm`], ["Découpe", dec], ["Épaisseur", p.nbc > 1 ? (p.couche ? "2e, visible" : "1re, cachée") : "Unique"], ["Débitée dans", `${TYPES[p.type].court} n° ${p.stock}`], ["Partage cette plaque", pieces.filter(q => q !== p && q.type === p.type && q.stock === p.stock).map(q => q.num).join(", ") || "Aucun autre morceau"]]);
   }
+  h += coupeH(w) + dansMur(w);
   const mm = w.r ? null : w.z1 - w.z0 > 2.9 ? "Coupe les plaques 1 cm plus court que la hauteur, avec une cale en pied." : null;
   h += `<h3>Le mur</h3>` + liste([["Repère", w.id], ["Système", w.sys], ["Dimensions", w.r ? null : `${fr(w.a1 - w.a0)} × ${fr(w.z1 - w.z0)} m`], ["Plaques", w.couches ? w.couches.map(c => TYPES[c].nom).join(" puis ") : TYPES[w.type].nom], ["Morceaux", String(P.length)], ["À noter", w.hypo || mm]]);
-  f.innerHTML = h; f.scrollTop = 0;
+  f.innerHTML = h; if (!garde) f.scrollTop = 0;
 }
 const parNum = n => pieces.find(p => p.num === n);
-function choisirPlaque(p) { E.mur = p.pan; E.piece = p; maj(); fiche(); document.body.classList.add("ouvert"); }
+function choisirPlaque(p) { E.mur = p.pan; E.piece = p; E.four = null; maj(); fiche(); document.body.classList.add("ouvert"); }
 $("#fiche").addEventListener("click", e => { const g = e.target.closest(".pl"); if (g) choisirPlaque(parNum(g.dataset.n)); });
 $("#fiche").addEventListener("keydown", e => { const g = e.target.closest?.(".pl"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); const n = g.dataset.n; choisirPlaque(parNum(n)); $(`.pl[data-n="${n}"]`)?.focus(); } });
 
@@ -172,6 +244,11 @@ addEventListener("pointerup", e => {
   if (!bas || bas.id !== e.pointerId) return; const b = bas; bas = null; if (e.target !== toile || b.multi || Math.hypot(e.clientX - b.x, e.clientY - b.y) > 6) return;
   const r = toile.getBoundingClientRect(); souris.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(souris, cam); faces();
   const act = pieces.filter(p => p.o.visible && groupes[p.pan].visible && etages[MUR[p.pan].niv].visible).map(p => p.m), t = ray.intersectObjects([...act, ...sols.filter(s => s.parent.visible)], false)[0];
+  // Un fourreau est fin : on cherche aussi un peu autour du point touché
+  const fo = DEDANS.filter(m => m.visible && m.userData.f && m.parent.visible); let tf = null; if (fo.length) for (const [dx, dy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [8, 0], [-8, 0], [0, 8], [0, -8]]) { ray.setFromCamera(new THREE.Vector2(souris.x + dx * 2 / r.width, souris.y + dy * 2 / r.height), cam); tf = ray.intersectObjects(fo, false)[0]; if (tf) break; }
+  if (tf && (E.couche === "trans" || !t || tf.distance < t.distance + .03)) { choisirFour(tf.object.userData.f); return; }
+  ray.setFromCamera(souris, cam); const tl = ray.intersectObjects(DEDANS.filter(m => m.visible && m.userData.k === "lai" && m.parent.visible && (!m.parent.userData.w || m.parent.visible)), false)[0];
+  if (tl && (!t || tl.distance < t.distance) && E.couche !== "trans") { const o = tl.object.userData.o, i = o.axe === "x" ? 2 : 0, u = o.axe === "x" ? tl.point.x : tl.point.z, c = (i === 2 ? cam.position.z : cam.position.x) < (o.c0 + o.c1) / 2 ? o.A : o.B, l = (c.length ? c : o.pans).map(q => PAN[q]), w = l.find(q => u >= q.a0 - .06 && u <= q.a1 + .06) || l[0]; choisirMur(w.id); return; }
   if (!t) return; if (t.object.userData.p) choisirPlaque(t.object.userData.p); else if (E.mode === "visite") cible = new THREE.Vector2(t.point.x, t.point.z);
 });
 let cible = null; const AV = { ArrowUp: "av", KeyW: "av", ArrowDown: "ar", KeyS: "ar", ArrowLeft: "tg", ArrowRight: "td", KeyA: "ga", KeyD: "dr" };
@@ -195,5 +272,5 @@ function boucle(t) {
   if (sale) { sale = false; faces(); rendu.render(scene, cam); }
   requestAnimationFrame(boucle);
 }
-window.__calepinage = { E, pieces, debit, aller, orbite, choisirPlaque, choisirMur, parNum, pos };
+window.__calepinage = { FOUR, choisirFour, E, pieces, debit, aller, orbite, choisirPlaque, choisirMur, parNum, pos };
 fond(); taille(); fiche(); orbite(); boutons(); requestAnimationFrame(boucle);
