@@ -28,6 +28,7 @@ npm run build
 - Un montant ou une fourrure derrière chaque joint vertical.
 - Joints décalés d'une épaisseur à l'autre, et d'une face à l'autre quand c'est possible.
 - Une plaque entière, sans joint, derrière la TV.
+- Doublage des façades posé avant les cloisons : plaques, film et laine continus derrière elles, derrière le caisson de la GTL et dans les angles.
 
 ## Limites
 

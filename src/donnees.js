@@ -4,7 +4,7 @@
 export const H = 3.0, H_EXT = 3.0, PLAQUE = { l: 1.2, h: 3.0, e: 0.0125 };
 export const FAUX_PLAFOND = 2.92; // niveau supposé du faux plafond
 export const TYPES = {
-  std: { nom: "BA13 standard", court: "BA", liste: 114 },
+  std: { nom: "BA13 standard", court: "BA", liste: 115 },
   hyd: { nom: "BA13 hydrofuge", court: "HY", liste: 18 },
   pho: { nom: "BA13 phonique", court: "PH", liste: 29 },
   hab: { nom: "Habito 13", court: "HA", liste: 9 },
@@ -20,10 +20,11 @@ const TV = "Cloison 98/48, montants tous les 40 cm", C72 = "Cloison 72/48, monta
   MIT = "Contre-cloison M70 désolidarisée du mur", FAC = "Doublage Optima, laine 120 mm et film hygrovariable", HAB = "Habillage de 6 cm, laine 45 mm";
 const dS = porte(3.70, 4.53), dC = porte(6.97, 7.71), dW = porte(3.58, 4.31), dCh = porte(3.10, 3.93), dB = porte(6.98, 7.80), dSe = porte(4.05, 4.85);
 
+// Façades : doublage posé avant les cloisons, sans interruption derrière elles ni derrière le caisson de la GTL.
 export const PANS = [
   // ---------- Séjour
   W("MS", "Mur mitoyen", "Séjour", 0, "x", .105, .15, 7.94, 1, [P, P], { s: MIT }),
-  W("FS", "Façade rue", "Séjour", 0, "y", .15, .105, 3.43, 1, [S], { s: FAC, fac: 1, t: [fen(1.02, 3.01, .85, 2.65)] }),
+  W("FS", "Façade rue", "Séjour", 0, "y", .15, .105, 3.53, 1, [S], { s: FAC, fac: 1, t: [fen(1.02, 3.01, .85, 2.65)] }),
   W("TA", "Cloison TV, côté façade", "Séjour", 0, "x", 3.43, .15, 1.29, -1, [S, S], { s: TV, g: "tv" }),
   W("TB", "Niche TV, retour gauche", "Séjour", 0, "y", 1.29, 3.43, 3.69, 1, [S, S], { s: TV }),
   W("TV", "Niche TV, fond", "Séjour", 0, "x", 3.69, 1.29, 3.39, -1, [S, A], { s: TV + ", doublés derrière la TV", g: "tv", j: { 1: [1.74, 2.94] } }),
@@ -35,7 +36,7 @@ export const PANS = [
   W("PD", "Passage, tableau côté cellier", "Séjour", 0, "x", 3.19, 7.94, 8.46, -1, [S], { s: HAB }),
   W("LA", "Linteau, face séjour", "Séjour", 0, "y", 7.94, .31, 3.19, -1, [S], { s: HAB, z0: 2.6, hypo: "Retombée supposée de 40 cm" }),
   // ---------- Entrée
-  W("FE", "Façade rue", "Entrée", 0, "y", .15, 3.72, 5.27, 1, [S], { s: FAC, fac: 1, t: [porte(4.18, 5.08, 2.15)] }),
+  W("FE", "Façade rue", "Entrée", 0, "y", .15, 3.53, 5.27, 1, [S], { s: FAC, fac: 1, t: [porte(4.18, 5.08, 2.15)] }),
   W("EA", "Cloison TV, côté GTL", "Entrée", 0, "x", 3.53, .15, 1.19, 1, [S, S], { s: TV, g: "tv" }),
   W("GT", "GTL, face du caisson", "Entrée", 0, "x", 3.72, .15, .65, 1, [A], { s: "Habillage sur montants M48 rapprochés" }),
   W("GC", "GTL, côté du caisson", "Entrée", 0, "y", .65, 3.53, 3.72, 1, [S], { s: HAB }),
@@ -68,7 +69,7 @@ export const PANS = [
   W("LB", "Linteau, face cuisine", "Cuisine", 0, "y", 8.46, .31, 3.19, 1, [S], { s: HAB, z0: 2.6, hypo: "Retombée supposée de 40 cm" }),
   // ---------- Chambre
   W("HM", "Mur mitoyen", "Chambre", 1, "x", .105, .15, 4.60, 1, [P, P], { s: MIT }),
-  W("HF", "Façade rue", "Chambre", 1, "y", .15, .105, 3.03, 1, [S], { s: FAC, fac: 1, t: [fen(1.32, 2.68, .95, 2.49)] }),
+  W("HF", "Façade rue", "Chambre", 1, "y", .15, .105, 3.10, 1, [S], { s: FAC, fac: 1, t: [fen(1.32, 2.68, .95, 2.49)] }),
   W("HA", "Cloison vers salle d'eau", "Chambre", 1, "x", 3.03, .15, 3.00, -1, [S], { s: C72, g: "chsd" }),
   W("HB", "Cloison vers salle d'eau, retour", "Chambre", 1, "y", 3.00, 3.03, 3.71, 1, [S, S], { s: GAL }),
   W("HC", "Cloison vers palier", "Chambre", 1, "x", 3.71, 3.00, 4.60, -1, [S], { s: C72, g: "chpa", t: [dCh] }),
@@ -76,7 +77,7 @@ export const PANS = [
   // ---------- Bureau
   W("BM", "Mur mitoyen", "Bureau", 1, "x", .105, 4.67, 7.85, 1, [P, P], { s: MIT }),
   W("BA", "Cloison vers chambre", "Bureau", 1, "y", 4.67, .105, 3.71, 1, [S], { s: C72, g: "chbu" }),
-  W("BF", "Façade jardin", "Bureau", 1, "y", 7.85, .105, 3.03, -1, [S], { s: FAC, fac: 1, t: [fen(1.33, 2.32, .95, 2.55)] }),
+  W("BF", "Façade jardin", "Bureau", 1, "y", 7.85, .105, 3.10, -1, [S], { s: FAC, fac: 1, t: [fen(1.33, 2.32, .95, 2.55)] }),
   W("BB", "Cloison vers palier", "Bureau", 1, "x", 3.03, 5.81, 7.85, -1, [S], { s: C72, g: "bupa", t: [dB] }),
   W("BC", "Niche sous l'escalier, fond", "Bureau", 1, "x", 3.71, 4.67, 6.24, -1, [S], { s: C72, g: "nich" }),
   W("BD", "Niche sous l'escalier, retour", "Bureau", 1, "y", 6.24, 3.10, 3.71, -1, [S], { s: C72 }),

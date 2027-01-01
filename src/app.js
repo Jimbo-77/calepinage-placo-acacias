@@ -70,8 +70,8 @@ for (const v of VOL) {
   const o = v.o, par = o.cloison ? etages[o.niv] : groupes[o.id], B = (c, t) => pave(o.axe, c[0], c[2], t[0], t[1], c[1], c[3]);
   const mets = (k, gs, clic) => { const m = met(gs, MD[k], par, { k, o, clic }); if (m) DEDANS.push(m); };
   mets("oss", [...[...v.mont, ...v.rails].map(c => B(c, v.os)), ...v.lignes.map(c => B(c, v.fond))]);
-  if (v.la) mets("lai", v.plein.map(c => B(c, v.la)), 1);
-  if (v.film !== null) mets("film", v.plein.map(c => B(c, [v.film - .0004, v.film + .0004])));
+  if (v.la) mets("lai", v.pleinLa.map(c => B(c, v.la)), 1);
+  if (v.film !== null) mets("film", v.pleinFilm.map(c => B(c, [v.film - .0004, v.film + .0004])));
   // Tranche colorée au-dessus du mur et au sol : l'épaisseur et ses couches
   const w = o.pan, cp = coupe(o.cloison ? PAN[o.A[0]] : w).couches.filter(c => c.mm), T = cp.reduce((s, c) => s + c.mm, 0), dir = o.cloison ? 1 : -w.n, t0 = o.cloison ? o.c0 : w.at, E0 = o.c1 - o.c0;
   let t = 0; for (const c of cp) { const a = t0 + dir * t / T * E0, b = t0 + dir * (t + c.mm) / T * E0; t += c.mm; const s = [Math.min(a, b), Math.max(a, b)]; met([pave(o.axe, o.a0, o.a1, ...s, o.z1, o.z1 + .006)], TRANCHE[c.k], par, {}); if (!o.z0) for (const [x, y] of o.trous.filter(q => !q.z0).reduce((S, q) => S.flatMap(([x, y]) => [[x, Math.min(y, q.a0)], [Math.max(x, q.a1), y]].filter(([x, y]) => y - x > .01)), [[o.a0, o.a1]])) met([pave(o.axe, x, y, ...s, 0, .012)], TRANCHE[c.k], etages[o.niv], {}); }

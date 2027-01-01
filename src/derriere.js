@@ -27,6 +27,8 @@ const CLOISONS = [
   C("e8", 1, "x", 3.93, 4.00, 2.65, 2.91, ["DJ"], ["DI"]),
 ];
 // Doublages et habillages : une seule face, le reste de l'épaisseur est derrière elle
+// Laine et film des façades : prolongés jusqu'au mur voisin dans les angles [laine début, laine fin, film début, film fin]
+const ANGLES = { FS: [0, 3.53, 0, 3.53], HF: [0, 3.10, 0, 3.10], BF: [0, 3.10, 0, 3.10], DF: [3.10, 5.27, 3.10, 5.27], CA: [8.46, 11.77, 8.46, 11.638], CB: [8.46, 11.77, 8.46, 11.638], CC: [.292, 2.73, .292, 2.73], CD: [2.73, 5.148, 2.73, 5.148] };
 const SYS = w => w.id === "GT" ? "gtl" : w.sys.startsWith("Contre") ? "mit" : w.sys.startsWith("Doublage") ? "fac" : w.sys.startsWith("Coffre") ? "cof" : w.sys.startsWith("Habillage") ? "hab" : w.sys.includes("galandage") ? "gal" : w.sys.startsWith("Cloison 98") ? "tv" : "c72";
 const EP = { mit: .105, fac: .15, hab: .06, gtl: .0605, cof: .06, c72: .0725 };
 const dansCloison = new Set(CLOISONS.flatMap(c => [...c.A, ...c.B]));
@@ -91,10 +93,11 @@ export function volumes(pieces) {
     const lignes = []; // fourrures horizontales qui portent les appuis, contre le mur
     if ((o.sys === "fac" || o.sys === "hab") && o.id !== "KF") for (const z of o.z0 ? [2.8] : [1.3, 2.6, ...(o.sys === "fac" && o.pan.couches.includes("hab") ? [1.95] : [])]) for (const m of morceaux([o.a0, z - .0235, o.a1, z + .0235], [[o.a0, o.z0, o.a1, o.z1]], tr)) lignes.push([m.bb[0], z - .0235, m.bb[2], z + .0235]);
     const plein = morceaux([o.a0, o.z0, o.a1, o.z1], [[o.a0, o.z0, o.a1, o.z1]], tr).flatMap(m => m.cel);
+    const G = ANGLES[o.id], etire = (i, j) => G ? morceaux([G[i], o.z0, G[j], o.z1], [[G[i], o.z0, G[j], o.z1]], tr).flatMap(m => m.cel) : plein;
     // Axe des fourreaux dans l'épaisseur
     const axe = o.sys === "fac" ? av + dir * .0095 : (os[0] + os[1]) / 2;
     Object.assign(o, { i0, i1, os, montants: M, axeF: axe });
-    V.push({ o, os, lignes, fond: dir > 0 ? [o.c1 - .018, o.c1] : [o.c0, o.c0 + .018], mont: double ? [] : mont, rails: double ? [] : rails, la: double ? null : la, plein, film: o.sys === "fac" ? av + dir * .0178 : null });
+    V.push({ o, os, lignes, fond: dir > 0 ? [o.c1 - .018, o.c1] : [o.c0, o.c0 + .018], mont: double ? [] : mont, rails: double ? [] : rails, la: double ? null : la, plein, pleinLa: etire(0, 1), pleinFilm: etire(2, 3), film: o.sys === "fac" ? av + dir * .0178 : null });
   }
   return V;
 }
