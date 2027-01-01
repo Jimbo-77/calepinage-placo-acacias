@@ -4,10 +4,10 @@
 export const H = 3.0, H_EXT = 3.0, PLAQUE = { l: 1.2, h: 3.0, e: 0.0125 };
 export const FAUX_PLAFOND = 2.92; // niveau supposé du faux plafond
 export const TYPES = {
-  std: { nom: "BA13 standard", court: "BA", liste: 104 },
-  hyd: { nom: "BA13 hydrofuge", court: "HY", liste: 15 },
+  std: { nom: "BA13 standard", court: "BA", liste: 114 },
+  hyd: { nom: "BA13 hydrofuge", court: "HY", liste: 18 },
   pho: { nom: "BA13 phonique", court: "PH", liste: 29 },
-  hab: { nom: "Habito 13", court: "HA", liste: 8 },
+  hab: { nom: "Habito 13", court: "HA", liste: 9 },
 };
 const S = "std", Y = "hyd", P = "pho", A = "hab";
 const porte = (a0, a1, h = 2.1) => ({ a0, a1, z0: 0, z1: h });
