@@ -11,7 +11,7 @@ Ouvrir `index.html` dans un navigateur, ou activer GitHub Pages sur la branche `
 - `src/donnees.js` : murs, plafonds, ouvertures, hauteurs (`H` pour la maison, `H_EXT` pour l'extension) et types de plaque.
 - `src/calepinage.js` : position des joints, découpes et répartition dans des plaques de 3,00 × 1,20 m.
 - `src/derriere.js` : couches et épaisseur des murs, ossature, trajet des fourreaux.
-- `src/points.js` : points électriques repris de `plan.html`, dans le dépôt `tableau-electrique-acacias`. Toute modification de ce plan est à reporter ici.
+- `src/points.js` : points électriques repris de `plan.html`, dans le dépôt `tableau-electrique-acacias`. Toute modification de ce plan est à reporter ici. Six points sont déplacés par rapport au plan : voir `DEPLACES` dans `src/derriere.js`.
 - `src/app.js` et `src/page.html` : vue 3D et interface.
 
 Puis reconstruire `index.html` :

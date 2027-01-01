@@ -103,6 +103,7 @@ for (let i = 0; i < 14; i++) boite(0, 4.72 + i * .167, 4.62, 4.72 + (i + 1) * .1
 const mobilier = [], meub = (...a) => mobilier.push(boite(...a));
 meub(0, 1.484, 3.655, 3.196, 3.685, 1.0, 1.98, ecran); meub(0, .18, 3.73, .62, 3.86, .1, 2.6, meuble); // TV 77", GTL
 meub(0, 8.5, 4.5, 11.6, 5.11, 0, .9, meuble); meub(0, 11.0, 3.25, 11.6, 4.5, 0, 2.1, meuble); meub(0, 8.5, 4.78, 9.15, 5.12, 1.5, 2.2, meuble); meub(0, 10.9, 4.78, 11.6, 5.12, 2.1, 2.2, meuble);
+meub(1, .767, .17, 2.366, 2.17, 0, .5, meuble); meub(1, .767, .11, 2.366, .17, 0, 1.0, meuble); // lit 160 × 200
 for (const w of PANS) for (const t of w.trous) if (t.fen || (w.fac && t.a1 - t.a0 > 2)) { const v = new THREE.Mesh(new THREE.PlaneGeometry(t.a1 - t.a0, t.z1 - t.z0), vitre); const k = w.at - w.n * .22; v.position.set(w.axe === "x" ? (t.a0 + t.a1) / 2 : k, (t.z0 + t.z1) / 2, w.axe === "x" ? k : (t.a0 + t.a1) / 2); if (w.axe === "y") v.rotation.y = Math.PI / 2; v.raycast = () => { }; groupes[w.id].add(v); }
 
 // ---------- Affichage
@@ -134,8 +135,8 @@ const MURS2D = [murs2D(0), murs2D(1)];
 function libre(x0, y0, x1, y1) { const R = .16; for (const w of MURS2D[E.niv]) { const [p0, p1, q] = w.axe === "x" ? [y0, y1, (x0 + x1) / 2] : [x0, x1, (y0 + y1) / 2]; const d0 = p0 - w.at, d1 = p1 - w.at; if ((Math.abs(d1) < R && Math.abs(d1) < Math.abs(d0)) || d0 * d1 < 0) if (w.seg.some(([a, b]) => q > a - .1 && q < b + .1)) return false; } const mx = E.niv ? 7.85 : 11.62; return x1 > .3 && x1 < mx - .15 && y1 > .2 && y1 < 5.15; }
 function avance(dx, dy) { if (libre(pos.x, pos.y, pos.x + dx, pos.y)) pos.x += dx; if (libre(pos.x, pos.y, pos.x, pos.y + dy)) pos.y += dy; }
 function placer() { cam.position.set(pos.x, 1.6, pos.y); cam.rotation.set(0, 0, 0); cam.rotation.order = "YXZ"; cam.rotation.y = -cap; cam.rotation.x = incl; sale = true; }
-function aller(nom) { const [n, x, y, c] = LIEUX[nom]; E.place = nom; if (E.niv !== n) { E.niv = n; } E.mode = "visite"; pos.set(x, y); cap = c * Math.PI / 180; incl = 0; orb.enabled = false; cam.fov = 72; cam.updateProjectionMatrix(); placer(); maj(); boutons(); }
-function orbite(v) {
+function aller(nom) { couper(); const [n, x, y, c] = LIEUX[nom]; E.place = nom; if (E.niv !== n) { E.niv = n; } E.mode = "visite"; pos.set(x, y); cap = c * Math.PI / 180; incl = 0; orb.enabled = false; cam.fov = 72; cam.updateProjectionMatrix(); placer(); maj(); boutons(); }
+function orbite(v) { couper();
   E.mode = "orbite"; E.place = null; orb.enabled = true; cam.fov = 45; cam.rotation.order = "XYZ"; const etroit = toile.clientWidth / toile.clientHeight < 1, k = (etroit ? 1.75 : 1.05) * (E.niv === 2 ? 1.35 : 1), cx = E.niv === 1 ? 4 : 5.7, cy = 2.7;
   const h = E.niv === 2 ? 3.6 : .8; orb.target.set(cx, h, cy);
   if (v === "haut") cam.position.set(cx, h + (E.niv === 2 ? 17 : 15.5) * k, cy + .01); else cam.position.set(cx - 5.2 * k, h + 9.2 * k + (E.niv === 2 ? 1 : 0), cy + 9.5 * k);
@@ -168,10 +169,18 @@ addEventListener("click", e => {
   else if (b.dataset.l) aller(b.dataset.l); else if (b.closest("#lieux")) orbite(b.dataset.v);
   else if (b.dataset.mur) choisirMur(b.dataset.mur, true); else if (b.id === "retour") fermer();
 });
-function fermer() { E.mur = E.piece = E.four = null; maj(); fiche(); }
+// Coupe la maison devant le mur choisi, pour que rien ne le cache
+const coupeVue = new THREE.Plane(), dansCoupe = h => !rendu.clippingPlanes.length || coupeVue.distanceToPoint(h.point) > 0;
+function couper(w) {
+  rendu.clippingPlanes = []; sale = true; if (!w) return;
+  const d = Math.min(3.2, ...PANS.filter(q => q.niv === w.niv && q.axe === w.axe && q.n === -w.n && q.a0 < w.a1 - .3 && q.a1 > w.a0 + .3).map(q => (q.at - w.at) * w.n).filter(v => v > .5)) - .03;
+  const n = groupes[w.id].userData.n; coupeVue.normal.copy(n).negate(); coupeVue.constant = (w.at + w.n * d) * w.n; rendu.clippingPlanes = [coupeVue];
+}
+function fermer() { couper(); E.mur = E.piece = E.four = null; maj(); fiche(); }
 function choisirMur(id, vue) {
+  if (vue) couper();
   const w = MUR[id]; E.mur = id; E.piece = E.four = null; if (w.r) E.plaf = true;
-  if (vue) { if (E.mode === "visite" && E.niv === w.niv) { } else if (E.niv !== 2 && E.niv !== w.niv) { E.niv = w.niv; orbite(); } if (E.mode === "visite" && w.r) leverYeux(w); else if (E.mode === "visite") regarder(w); else if (w.r) { const c = groupes[id].userData.c, y = groupes[id].parent, L = Math.max(...w.r.map(q => Math.max(q[2] - q[0], q[3] - q[1]))); etages[1].position.y = E.niv === 2 ? DZ + ECART : 0; orb.target.set(c.x, 2.9 + y.position.y, c.z); cam.position.copy(orb.target).add(new THREE.Vector3(0, L * 1.25 + 2, .9)); orb.update(); } else { const g = groupes[id].userData, k = groupes[id].parent, L = Math.max(w.a1 - w.a0, 3); etages[1].position.y = E.niv === 2 ? DZ + ECART : 0; orb.target.copy(g.c).setY(1.4 + k.position.y); cam.position.copy(orb.target).addScaledVector(g.n, L * 1.15 + 1.6).add(new THREE.Vector3(0, 2.6, 0)); orb.update(); } }
+  if (vue) { if (E.mode === "visite" && E.niv === w.niv) { } else if (E.niv !== 2 && E.niv !== w.niv) { E.niv = w.niv; orbite(); } if (E.mode === "visite" && w.r) leverYeux(w); else if (E.mode === "visite") regarder(w); else if (w.r) { const c = groupes[id].userData.c, y = groupes[id].parent, L = Math.max(...w.r.map(q => Math.max(q[2] - q[0], q[3] - q[1]))); etages[1].position.y = E.niv === 2 ? DZ + ECART : 0; orb.target.set(c.x, 2.9 + y.position.y, c.z); cam.position.copy(orb.target).add(new THREE.Vector3(0, L * 1.25 + 2, .9)); orb.update(); } else { const g = groupes[id].userData, k = groupes[id].parent, L = Math.max(w.a1 - w.a0, 3); etages[1].position.y = E.niv === 2 ? DZ + ECART : 0; orb.target.copy(g.c).setY(1.4 + k.position.y); if (E.niv !== 2) couper(w); cam.position.copy(orb.target).addScaledVector(g.n, L * 1.15 + 1.6).add(new THREE.Vector3(0, 2.6, 0)); orb.update(); } }
   maj(); fiche(); boutons();
 }
 function leverYeux(w) { const c = groupes[w.id].userData.c; if (!w.r.some(q => pos.x > q[0] && pos.x < q[2] && pos.y > q[1] && pos.y < q[3])) pos.set(c.x, c.z); incl = .85; placer(); }
@@ -261,11 +270,11 @@ addEventListener("pointercancel", () => bas = null);
 addEventListener("pointerup", e => {
   if (!bas || bas.id !== e.pointerId) return; const b = bas; bas = null; if (e.target !== toile || b.multi || Math.hypot(e.clientX - b.x, e.clientY - b.y) > 6) return;
   const r = toile.getBoundingClientRect(); souris.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(souris, cam); faces();
-  const act = pieces.filter(p => p.o.visible && groupes[p.pan].visible && etages[MUR[p.pan].niv].visible).map(p => p.m), t = ray.intersectObjects([...act, ...sols.filter(s => s.parent.visible)], false)[0];
+  const act = pieces.filter(p => p.o.visible && groupes[p.pan].visible && etages[MUR[p.pan].niv].visible).map(p => p.m), t = ray.intersectObjects([...act, ...sols.filter(s => s.parent.visible)], false).find(dansCoupe);
   // Un fourreau est fin : on cherche aussi un peu autour du point touché
-  const fo = DEDANS.filter(m => m.visible && m.userData.f && m.parent.visible); let tf = null; if (fo.length) for (const [dx, dy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [8, 0], [-8, 0], [0, 8], [0, -8]]) { ray.setFromCamera(new THREE.Vector2(souris.x + dx * 2 / r.width, souris.y + dy * 2 / r.height), cam); tf = ray.intersectObjects(fo, false)[0]; if (tf) break; }
+  const fo = DEDANS.filter(m => m.visible && m.userData.f && m.parent.visible); let tf = null; if (fo.length) for (const [dx, dy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [8, 0], [-8, 0], [0, 8], [0, -8]]) { ray.setFromCamera(new THREE.Vector2(souris.x + dx * 2 / r.width, souris.y + dy * 2 / r.height), cam); tf = ray.intersectObjects(fo, false).find(dansCoupe); if (tf) break; }
   if (tf && (E.couche === "trans" || !t || tf.distance < t.distance + .03)) { choisirFour(tf.object.userData.f); return; }
-  ray.setFromCamera(souris, cam); const tl = ray.intersectObjects(DEDANS.filter(m => m.visible && m.userData.k === "lai" && m.parent.visible && (!m.parent.userData.w || m.parent.visible)), false)[0];
+  ray.setFromCamera(souris, cam); const tl = ray.intersectObjects(DEDANS.filter(m => m.visible && m.userData.k === "lai" && m.parent.visible && (!m.parent.userData.w || m.parent.visible)), false).find(dansCoupe);
   if (tl && (!t || tl.distance < t.distance) && E.couche !== "trans") { const o = tl.object.userData.o, i = o.axe === "x" ? 2 : 0, u = o.axe === "x" ? tl.point.x : tl.point.z, c = (i === 2 ? cam.position.z : cam.position.x) < (o.c0 + o.c1) / 2 ? o.A : o.B, l = (c.length ? c : o.pans).map(q => PAN[q]), w = l.find(q => u >= q.a0 - .06 && u <= q.a1 + .06) || l[0]; choisirMur(w.id); return; }
   if (!t) return; if (t.object.userData.p) choisirPlaque(t.object.userData.p); else if (E.mode === "visite") cible = new THREE.Vector2(t.point.x, t.point.z);
 });
