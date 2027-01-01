@@ -24,6 +24,7 @@ npm run build
 ## Règles appliquées
 
 - Plaques posées à la verticale, sans joint à moins de 20 cm d'un montant de porte ou de fenêtre (19 cm à un endroit).
+- Chaque mur et chaque plafond s'ouvre séparément, avec ses gaines repérées en cm.
 - Un montant ou une fourrure derrière chaque joint vertical.
 - Joints décalés d'une épaisseur à l'autre, et d'une face à l'autre quand c'est possible.
 - Une plaque entière, sans joint, derrière la TV.

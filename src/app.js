@@ -3,7 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PANS, PLAFONDS, TYPES, PLAQUE, TABLEAU, H, FAUX_PLAFOND } from "./donnees.js";
 import { calepiner } from "./calepinage.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { OUVRAGES, OUV, PAN, coupe, volumes, fourrures, fourreaux, epaisseur } from "./derriere.js";
+import { OUVRAGES, OUV, PAN, coupe, volumes, fourrures, fourreaux, epaisseur, passeDans } from "./derriere.js";
 
 const $ = s => document.querySelector(s), fr = (v, d = 2) => v.toFixed(d).replace(".", ","), cm = v => String(Math.round(v * 1000) / 10).replace(".", ",");
 const { pieces, debit } = calepiner(), VOL = volumes(pieces), FOUR = fourreaux();
@@ -69,7 +69,7 @@ const coude = (a, d) => { const g = new THREE.SphereGeometry(d / 2, 8, 6); g.tra
 for (const v of VOL) {
   const o = v.o, par = o.cloison ? etages[o.niv] : groupes[o.id], B = (c, t) => pave(o.axe, c[0], c[2], t[0], t[1], c[1], c[3]);
   const mets = (k, gs, clic) => { const m = met(gs, MD[k], par, { k, o, clic }); if (m) DEDANS.push(m); };
-  mets("oss", [...v.mont, ...v.rails].map(c => B(c, v.os)));
+  mets("oss", [...[...v.mont, ...v.rails].map(c => B(c, v.os)), ...v.lignes.map(c => B(c, v.fond))]);
   if (v.la) mets("lai", v.plein.map(c => B(c, v.la)), 1);
   if (v.film !== null) mets("film", v.plein.map(c => B(c, [v.film - .0004, v.film + .0004])));
   // Tranche colorée au-dessus du mur et au sol : l'épaisseur et ses couches
@@ -82,10 +82,11 @@ for (const v of VOL) {
   if (o.a1 - o.a0 > .9) { const s = panneau(cm(epaisseur(o) / 1000) + " cm"), u = (o.a0 + o.a1) / 2, k = (o.c0 + o.c1) / 2; s.position.set(o.axe === "x" ? u : k, o.z1 + .2, o.axe === "x" ? k : u); par.add(s); EPS.push(s); }
 }
 function panneau(t) { const c = document.createElement("canvas"); c.width = 220; c.height = 72; const x = c.getContext("2d"); x.fillStyle = "#1c1e19"; x.beginPath(); x.roundRect(2, 2, 216, 68, 14); x.fill(); x.font = "600 42px Barlow,system-ui,sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(t, 110, 38); const T = new THREE.CanvasTexture(c); T.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: T, depthTest: false, sizeAttenuation: false })); s.scale.set(.05, .0164, 1); s.renderOrder = 5; s.raycast = () => { }; return s; }
-for (const { c, B } of fourrures()) { const m = met(B.map(q => pave("x", q[0], q[2], q[1], q[3], c.z + .0125, c.z + .03)), MD.oss, etages[c.niv], { k: "oss", plaf: 1 }); if (m) DEDANS.push(m); }
+const FOURR = fourrures(); for (const { c, B } of FOURR) { const m = met(B.map(q => pave("x", q[0], q[2], q[1], q[3], c.z + .0125, c.z + .03)), MD.oss, etages[c.niv], { k: "oss", plaf: c.id }); if (m) DEDANS.push(m); }
 for (const f of FOUR) {
   f.m = []; const G = {}; for (const s of f.segs) (G[s.n + "|" + s.loc] ||= []).push(s);
-  for (const [k, S] of Object.entries(G)) { const [n, loc] = k.split("|"), d = Math.max(.018, f.d / 1000), m = met(S.flatMap(s => [tige(s.a, s.b, d), coude(s.a, d), coude(s.b, d)]), MD[f.fam], etages[+n], { k: f.fam, f, loc, clic: 1 }); DEDANS.push(m); f.m.push(m); }
+  for (const [k, S] of Object.entries(G)) { const [n, loc] = k.split("|"), d = Math.max(.018, f.d / 1000), m = met(S.flatMap(s => [tige(s.a, s.b, d), coude(s.a, d), coude(s.b, d)]), MD[f.fam], etages[+n], { k: f.fam, f, loc, niv: +n, clic: 1 }); DEDANS.push(m); f.m.push(m); }
+  for (const p of f.dessert) if (p.pos && p.t === "lum" && !p.nrm && p.pos[2] > 2.9) { const g = new THREE.CylinderGeometry(.042, .042, .045, 20); g.translate(p.pos[0], p.pos[2] + .03, p.pos[1]); const z = PLAFONDS.find(c => c.niv === p.n && !c.petit && c.r.some(q => p.pos[0] >= q[0] && p.pos[0] <= q[2] && p.pos[1] >= q[1] && p.pos[1] <= q[3])), m = met([g], MD[f.fam], etages[p.n], { k: f.fam, f, loc: z ? z.id : "plaf", niv: p.n, clic: 1 }); DEDANS.push(m); f.m.push(m); }
   for (const p of f.dessert) if (p.nrm) { const q = p.pos, h = .034, e = .02, g = new THREE.BoxGeometry(p.nrm[0] ? .04 : h * 2, h * 2, p.nrm[1] ? .04 : h * 2); g.translate(q[0] - p.nrm[0] * e, q[2], q[1] - p.nrm[1] * e); const m = met([g], MD[f.fam], etages[p.n], { k: f.fam, f, loc: OUV[p.pan].id, clic: 1 }); DEDANS.push(m); f.m.push(m); }
 }
 
@@ -112,7 +113,7 @@ const visible = p => {
 const ouvert = () => E.couche === "trans" || E.couche === "sans";
 function dedans() { // ce qui se voit derrière les plaques
   const tout = ouvert(), ouv = o => tout || (o && o.pans.some(p => E.ouverts.has(p)));
-  for (const m of DEDANS) { const u = m.userData, s = u.f && E.four === u.f; m.visible = s || (!(u.f && E.four) && E.der.has(u.k) && (u.plaf ? tout : u.f ? (["plaf", "sol", "mac"].includes(u.loc) ? tout : ouv(u.loc === "GT" ? OUV.GT : OUVRAGES.find(o => o.id === u.loc))) : ouv(u.o))); if (u.f) { m.material = s ? MD.sel : MD[u.k]; m.renderOrder = s ? 4 : 0; } }
+  for (const m of DEDANS) { const u = m.userData, s = u.f && E.four === u.f; m.visible = s || (!(u.f && E.four) && E.der.has(u.k) && (u.plaf ? tout || E.ouverts.has(u.plaf) : u.f ? (u.loc === "plaf" ? tout || [...E.ouverts].some(i => MUR[i].r && MUR[i].niv === u.niv) : MUR[u.loc]?.r ? tout || E.ouverts.has(u.loc) : ["sol", "mac"].includes(u.loc) ? tout : ouv(u.loc === "GT" ? OUV.GT : OUVRAGES.find(o => o.id === u.loc))) : ouv(u.o))); if (u.f) { m.material = s ? MD.sel : MD[u.k]; m.renderOrder = s ? 4 : 0; } }
   for (const m of HUIS) m.visible = !ouv(m.userData.o) || E.couche === "trans"; for (const s of EPS) s.visible = E.ep && E.mode !== "visite";
 }
 function maj() {
@@ -160,6 +161,7 @@ addEventListener("click", e => {
   else if (b.closest("#derriere")) { const t = b.dataset.d; E.der.has(t) ? E.der.delete(t) : E.der.add(t); maj(); boutons(); }
   else if (b.id === "ep") { E.ep = !E.ep; maj(); boutons(); }
   else if (b.id === "ouvrir") { E.ouverts.has(E.mur) ? E.ouverts.delete(E.mur) : E.ouverts.add(E.mur); E.piece = null; maj(); fiche(true); boutons(); $("#ouvrir").focus(); }
+  else if (b.id === "plafs") { const o = plafsOuverts(); PLAFS.forEach(i => o ? E.ouverts.delete(i) : E.ouverts.add(i)); maj(); fiche(true); boutons(); $("#plafs").focus(); }
   else if (b.id === "refermer") { E.ouverts.clear(); maj(); fiche(); boutons(); }
   else if (b.dataset.f) choisirFour(FOUR[+b.dataset.f], true);
   else if (b.id === "plaf") { E.plaf = !E.plaf; maj(); boutons(); } else if (b.id === "mob") { E.mob = !E.mob; maj(); boutons(); } else if (b.id === "num") { E.num = !E.num; maj(); boutons(); }
@@ -169,9 +171,10 @@ addEventListener("click", e => {
 function fermer() { E.mur = E.piece = E.four = null; maj(); fiche(); }
 function choisirMur(id, vue) {
   const w = MUR[id]; E.mur = id; E.piece = E.four = null; if (w.r) E.plaf = true;
-  if (vue) { if (E.mode === "visite" && E.niv === w.niv) { } else if (E.niv !== 2 && E.niv !== w.niv) { E.niv = w.niv; orbite(); } if (E.mode === "visite" && !w.r) regarder(w); else if (!w.r) { const g = groupes[id].userData, k = groupes[id].parent, L = Math.max(w.a1 - w.a0, 3); etages[1].position.y = E.niv === 2 ? DZ + ECART : 0; orb.target.copy(g.c).setY(1.4 + k.position.y); cam.position.copy(orb.target).addScaledVector(g.n, L * 1.15 + 1.6).add(new THREE.Vector3(0, 2.6, 0)); orb.update(); } }
+  if (vue) { if (E.mode === "visite" && E.niv === w.niv) { } else if (E.niv !== 2 && E.niv !== w.niv) { E.niv = w.niv; orbite(); } if (E.mode === "visite" && w.r) leverYeux(w); else if (E.mode === "visite") regarder(w); else if (w.r) { const c = groupes[id].userData.c, y = groupes[id].parent, L = Math.max(...w.r.map(q => Math.max(q[2] - q[0], q[3] - q[1]))); etages[1].position.y = E.niv === 2 ? DZ + ECART : 0; orb.target.set(c.x, 2.9 + y.position.y, c.z); cam.position.copy(orb.target).add(new THREE.Vector3(0, L * 1.25 + 2, .9)); orb.update(); } else { const g = groupes[id].userData, k = groupes[id].parent, L = Math.max(w.a1 - w.a0, 3); etages[1].position.y = E.niv === 2 ? DZ + ECART : 0; orb.target.copy(g.c).setY(1.4 + k.position.y); cam.position.copy(orb.target).addScaledVector(g.n, L * 1.15 + 1.6).add(new THREE.Vector3(0, 2.6, 0)); orb.update(); } }
   maj(); fiche(); boutons();
 }
+function leverYeux(w) { const c = groupes[w.id].userData.c; if (!w.r.some(q => pos.x > q[0] && pos.x < q[2] && pos.y > q[1] && pos.y < q[3])) pos.set(c.x, c.z); incl = .85; placer(); }
 function regarder(w) { const c = groupes[w.id].userData.c, d = Math.min(2.4, 1 + (w.a1 - w.a0) / 2); pos.set(c.x + groupes[w.id].userData.n.x * d, c.z + groupes[w.id].userData.n.z * d); pos.x = Math.max(.35, Math.min(pos.x, E.niv ? 7.6 : 11.4)); pos.y = Math.max(.3, Math.min(pos.y, 5.05)); cap = Math.atan2(c.x - pos.x, -(c.z - pos.y)); incl = 0; placer(); }
 
 // Élévation cotée du mur, vu depuis la pièce
@@ -188,9 +191,13 @@ function elevation(w) {
     const o = OUV[w.id], v = VOL.find(q => q.o === o); if (E.der.has("oss")) for (const m of v.mont) if (m[2] > X0 && m[0] < X1) s += `<rect class="mt" x="${Math.min(x(m[0]), x(m[2]))}" y="${y(m[3])}" width="${(m[2] - m[0]) * k}" height="${(m[3] - m[1]) * k}"/>`;
     for (const f of FOUR) if (E.der.has(f.fam) || E.four === f) for (const q of f.segs) if (q.loc === o.id) { const i = w.axe === "x" ? 0 : 1, a = Math.max(X0, Math.min(X1, q.a[i])), b = Math.max(X0, Math.min(X1, q.b[i])); if ((q.a[i] < X0 && q.b[i] < X0) || (q.a[i] > X1 && q.b[i] > X1)) continue; s += `<line class="fr" x1="${x(a)}" y1="${y(q.a[2])}" x2="${x(b)}" y2="${y(q.b[2])}" style="stroke:${E.four === f ? "#e5007d" : DER[f.fam][1]};stroke-width:${Math.max(3, f.d / 6)}"/>`; }
   }
+  if (w.r && (ouvert() || E.ouverts.has(w.id))) { // fourrures, gaines et points lumineux sur le plan du plafond
+    if (E.der.has("oss")) for (const b of FOURR.find(q => q.c === w)?.B || []) s += `<rect class="mt" x="${x(b[0])}" y="${y(b[1])}" width="${(b[2] - b[0]) * k}" height="${(b[3] - b[1]) * k}"/>`;
+    for (const f of FOUR) if (E.four ? E.four === f : E.der.has(f.fam)) { const c = E.four === f ? "#e5007d" : DER[f.fam][1]; for (const q of f.segs) if (q.loc === w.id) s += `<line class="fr" x1="${x(q.a[0])}" y1="${y(q.a[1])}" x2="${x(q.b[0])}" y2="${y(q.b[1])}" style="stroke:${c};stroke-width:${Math.max(2, f.d / 10)}"/>`; for (const p of f.dessert) if (p.t === "lum" && p.pos && p.pos[2] > 2.9 && f.segs.some(q => q.loc === w.id) && w.r.some(q => p.pos[0] >= q[0] && p.pos[0] <= q[2] && p.pos[1] >= q[1] && p.pos[1] <= q[3]) && p.n === w.niv) s += `<circle cx="${x(p.pos[0])}" cy="${y(p.pos[1])}" r="9" fill="#fff" stroke="${c}" stroke-width="4"/>`; }
+  }
   const bas = w.r ? [] : [...new Set(vis.flatMap(p => [p.bb[0], p.bb[2]]))].sort((a, b) => a - b);
   for (let i = 0; i < bas.length - 1; i++) { const a = x(bas[i]), b = x(bas[i + 1]), m = (a + b) / 2, l = Math.abs(a - b); s += `<path d="M${a} ${Hh + t * .5}v${t * .7}M${b} ${Hh + t * .5}v${t * .7}M${a} ${Hh + t * .85}H${b}" class="cote"/>`; if (l > t * 1.5) s += `<text x="${m}" y="${Hh + t * 2.2}" font-size="${t * .95}" class="c">${cm(bas[i + 1] - bas[i])}</text>`; }
-  return `<svg id="elev"${!w.r && (ouvert() || E.ouverts.has(w.id)) ? ' class="ouvert"' : ""} viewBox="${-6} ${-6} ${W + 12} ${Hh + (w.r ? 12 : t * 2.8 + 6)}" role="img" aria-label="Élévation du mur">${s}</svg><p class="mut petit">${w.r ? "Vu de dessus, la façade rue est à gauche." : "Vu depuis la pièce. Cotes en cm."}</p>`;
+  return `<svg id="elev"${(ouvert() || E.ouverts.has(w.id)) ? ' class="ouvert"' : ""} viewBox="${-6} ${-6} ${W + 12} ${Hh + (w.r ? 12 : t * 2.8 + 6)}" role="img" aria-label="Élévation du mur">${s}</svg><p class="mut petit">${w.r ? "Vu de dessus, la façade rue est à gauche." : "Vu depuis la pièce. Cotes en cm."}</p>`;
 }
 const liste = (a) => `<dl>${a.filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
 const murDe = l => l === "GT" ? "GTL" : l === "plaf" ? "plafond" : l === "sol" ? "sol" : l === "mac" ? "mur maçonné" : null;
@@ -198,7 +205,7 @@ function choisirFour(f, liste) { if (!liste || !E.mur) E.mur = null; E.piece = n
 const btF = (f, t) => `<button data-f="${f.id}"><i style="background:${DER[f.fam][1]}"></i><span>${f.nom}<small>${t}</small></span></button>`;
 function ficheFour(fr0) {
   const w = E.mur && MUR[E.mur], mac = fr0.dessert.some(p => p.mac && !DEH(p)), d = fr0.dessert.filter(p => p.pos || p.t === "sup" || !p.t), notes = [fr0.note, fr0.colonne && "Il monte à l'étage dans la cloison entre la chambre et la salle d'eau, hors de la douche.", mac && "Une prise est sur le mur de droite, sans doublage : il faut une saignée.", fr0.d >= 20 && fr0.segs.some(s => OUV[s.loc]?.sys === "fac") && "Derrière les façades, le vide des fourrures fait environ 17 mm : ce diamètre ne passe pas sans avancer un peu la plaque."].filter(Boolean);
-  return `<button id="retour" type="button">${w ? "Fermer" : "Tous les murs"}</button><p class="lieu">Fourreau ${fr0.rep}</p><h2>${fr0.nom}</h2>` + liste([["Gaine", `Ø ${fr0.d} mm`], ["Contenu", fr0.cable], ["Longueur", fr0.long ? `Environ ${Math.ceil(fr0.long)} m` : null], ["Dessert", fr0.dessert.map(p => p.piece + (p.pan ? `, ${(PAN[p.pan].nom[0].toLowerCase() + PAN[p.pan].nom.slice(1))} (${p.pan})` : "")).filter((v, i, a) => a.indexOf(v) === i).join("<br>")]]) + notes.map(n => `<p>${n}</p>`).join("") + `<p class="mut petit">Trajet et hauteur proposés, à valider avant la pose. Longueur sans les réserves de câble.</p>`;
+  return `<button id="retour" type="button">${w ? "Fermer" : "Tous les murs"}</button><p class="lieu">Fourreau ${fr0.rep}</p><h2>${fr0.nom}</h2>` + liste([["Gaine", `Ø ${fr0.d} mm`], ["Contenu", fr0.cable], ["Plafonds", passeDans(fr0).map(c => c.piece).join(", ")], ["Longueur", fr0.long ? `Environ ${Math.ceil(fr0.long)} m` : null], ["Dessert", fr0.dessert.map(p => p.piece + (p.pan ? `, ${(PAN[p.pan].nom[0].toLowerCase() + PAN[p.pan].nom.slice(1))} (${p.pan})` : "")).filter((v, i, a) => a.indexOf(v) === i).join("<br>")]]) + notes.map(n => `<p>${n}</p>`).join("") + `<p class="mut petit">Trajet et hauteur proposés, à valider avant la pose. Longueur sans les réserves de câble.</p>`;
 }
 const DEH = p => p.piece === "Extérieur";
 function coupeH(w) { // coupe horizontale à l'échelle
@@ -208,8 +215,19 @@ function coupeH(w) { // coupe horizontale à l'échelle
   return `<h3>Épaisseur : ${cm(total / 1000)} cm</h3><svg id="coupe" viewBox="-2 -2 304 98" role="img" aria-label="Coupe du mur, ${cm(total / 1000)} cm">${s}<path d="M0 72v10M${total * k} 72v10M0 77H${total * k}" class="cote"/><text x="${total * k / 2}" y="95">${cm(total / 1000)} cm</text></svg><ol class="couches">${couches.map(c => `<li><i style="background:${col[c.k]}"></i><span>${c.nom}</span><b>${c.mm ? String(c.mm).replace(".", ",") + " mm" : ""}</b></li>`).join("")}</ol><p class="mut petit">De la pièce vers l'arrière.</p>`;
 }
 function dansMur(w) { // fourreaux qui passent dans ce mur, avec leur position
-  if (w.r) return ""; const o = OUV[w.id], i = w.axe === "x" ? 0 : 1, L = FOUR.map(f => { const S = f.segs.filter(s => s.loc === o.id && Math.max(s.a[i], s.b[i]) > w.a0 - .01 && Math.min(s.a[i], s.b[i]) < w.a1 + .01), V = [...new Set(S.filter(s => Math.abs(s.a[2] - s.b[2]) > .05).map(s => Math.round((miroir(w) ? w.a1 - s.a[i] : s.a[i] - w.a0) * 100)))].sort((a, b) => a - b); return S.length && [f, V]; }).filter(Boolean);
+  if (w.r) return w.petit ? "" : gainesPlafond(w); const o = OUV[w.id], i = w.axe === "x" ? 0 : 1, L = FOUR.map(f => { const S = f.segs.filter(s => s.loc === o.id && Math.max(s.a[i], s.b[i]) > w.a0 - .01 && Math.min(s.a[i], s.b[i]) < w.a1 + .01), V = [...new Set(S.filter(s => Math.abs(s.a[2] - s.b[2]) > .05).map(s => Math.round((miroir(w) ? w.a1 - s.a[i] : s.a[i] - w.a0) * 100)))].sort((a, b) => a - b); return S.length && [f, V]; }).filter(Boolean);
   return `<h3>Fourreaux dans ce mur</h3>` + (L.length ? `<div class="four">${L.map(([f, V]) => btF(f, `Ø ${f.d}, ${V.length ? "à " + V.join(" et ") + " cm du bord gauche" : "à l'horizontale"}`)).join("")}</div>` : `<p>Aucun fourreau prévu ici.</p>`);
+}
+function gene(w, p) { // une boîte de 7 cm ne peut pas tomber sur une fourrure ni sur un joint
+  const [x, y] = p.pos, B = FOURR.find(q => q.c === w)?.B || []; if (B.some(b => x > b[0] - .036 && x < b[2] + .036 && y > b[1] - .036 && y < b[3] + .036)) return ". Tombe sur une fourrure : à décaler de quelques centimètres";
+  return pieces.some(q => q.pan === w.id && q.bords.some(b => Math.abs(b[0] - b[2]) < .001 ? Math.abs(x - b[0]) < .05 && y > Math.min(b[1], b[3]) && y < Math.max(b[1], b[3]) : Math.abs(y - b[1]) < .05 && x > Math.min(b[0], b[2]) && x < Math.max(b[0], b[2]))) ? ". Tombe sur un joint de plaque : à décaler de quelques centimètres" : "";
+}
+const PLAFS = PLAFONDS.filter(c => !c.petit).map(c => c.id), plafsOuverts = () => PLAFS.every(i => E.ouverts.has(i));
+function gainesPlafond(w) { // d'abord ce qui sort ici (lumières), puis ce qui traverse
+  const X0 = Math.min(...w.r.map(q => q[0])), Y0 = Math.min(...w.r.map(q => q[1])), P = [], T = [];
+  for (const f of FOUR) { const S = f.segs.filter(s => s.loc === w.id && (Math.abs(s.a[0] - s.b[0]) > .05 || Math.abs(s.a[1] - s.b[1]) > .05)), pts = f.dessert.filter(p => p.pos && p.n === w.niv && p.pos[2] > 2.9 && w.r.some(q => p.pos[0] >= q[0] && p.pos[0] <= q[2] && p.pos[1] >= q[1] && p.pos[1] <= q[3])); if (pts.length) P.push([f, pts.map(p => `${pts.length > 1 ? p.nom.replace(/^Éclairage (de la |de l'|du )?/, "").replace(/^./, c => c.toUpperCase()) + " : " : ""}à ${Math.round((p.pos[0] - X0) * 100)} cm de la gauche et ${Math.round((p.pos[1] - Y0) * 100)} cm du haut${gene(w, p)}`).join("<br>")]); else if (S.length) { const g = S.reduce((a, b) => Math.hypot(b.a[0] - b.b[0], b.a[1] - b.b[1]) > Math.hypot(a.a[0] - a.b[0], a.a[1] - a.b[1]) ? b : a), h = Math.abs(g.a[0] - g.b[0]) > .002; T.push([f, `Ø ${f.d}, ${h ? "à " + Math.round((g.a[1] - Y0) * 100) + " cm du haut" : "à " + Math.round((g.a[0] - X0) * 100) + " cm de la gauche"}`]); } }
+  const B = L => `<div class="four">${L.map(([f, t]) => btF(f, t)).join("")}</div>`;
+  return (P.length ? `<h3>Sorties dans ce plafond</h3>` + B(P) : "") + `<h3>Gaines qui traversent</h3>` + (T.length ? `<p class="mut petit">${T.length} gaines, repérées sur le plan ci-dessus.</p>` + B(T) : `<p>Aucune gaine ne traverse ce plafond.</p>`);
 }
 function fiche(garde) {
   const f = $("#fiche"); if (E.four) { f.innerHTML = ficheFour(E.four); f.scrollTop = 0; return; }
@@ -218,16 +236,16 @@ function fiche(garde) {
     const mu = n => { const P = {}; for (const w of [...PANS, ...PLAFONDS]) if (w.niv === n) (P[w.piece] ||= []).push(w); return Object.entries(P).map(([p, l]) => `<details><summary>${p}<span>${l.length}</span></summary>${l.map(w => `<button data-mur="${w.id}"><b>${w.id}</b>${w.nom}</button>`).join("")}</details>`).join(""); };
     f.innerHTML = `<h2>${tot} plaques à prévoir</h2><p>Touche une plaque dans la maison, ou choisis un mur ci-dessous, pour voir ses découpes.</p>
     <table><thead><tr><th>Plaque 3,00 × 1,20</th><th>Calepinage</th><th>Liste d'achat</th></tr></thead><tbody>${Object.entries(TYPES).map(([k, t]) => `<tr><td><i style="background:${CSS[k]}"></i>${t.nom}</td><td>${debit[k].plaques}</td><td>${t.liste}</td></tr>`).join("")}</tbody></table>
-    <p class="mut petit">Calepinage : chutes réutilisées au mieux, sans casse. La liste d'achat ajoute 5 % de marge, arrondis à la plaque supérieure.</p>` + [0, 1].filter(n => E.niv === 2 || E.niv === n).map(n => `<h3>${NIV[n]}</h3>${mu(n)}`).join("") + `<h3>Fourreaux</h3><p class="mut">Touche-en un pour suivre son trajet depuis la GTL.</p>` + [0, 1].filter(n => E.niv === 2 || E.niv === n).map(n => { const P = {}; for (const q of FOUR) if (q.n === n) (P[(q.dessert[0]?.piece || "Autres").replace("Dégagement et escalier", "Entrée").replace("Chambre 01", "Chambre")] ||= []).push(q); return Object.entries(P).map(([p, l]) => `<details><summary>${p}<span>${l.length}</span></summary><div class="four">${l.map(q => btF(q, `${q.rep}, Ø ${q.d}`)).join("")}</div></details>`).join(""); }).join("") + (E.ouverts.size ? `<button id="refermer" type="button">Remettre toutes les plaques</button>` : "") + `<h3>Hypothèses</h3><p class="mut">Les points électriques viennent de ton plan électrique. Le trajet des fourreaux et leur hauteur sont une proposition. L'eau et le chauffage ne sont pas dessinés. </p><p class="mut">Hauteur de 3,00 m partout, à confirmer dans l'extension. Hauteurs et allèges de plusieurs fenêtres supposées. Étage mesuré sur image, à 1 ou 2 cm près. Recoupe chaque mur sur place avant de découper.</p>`; return;
+    <p class="mut petit">Calepinage : chutes réutilisées au mieux, sans casse. La liste d'achat ajoute 5 % de marge, arrondis à la plaque supérieure.</p>` + [0, 1].filter(n => E.niv === 2 || E.niv === n).map(n => `<h3>${NIV[n]}</h3>${mu(n)}`).join("") + `<h3>Fourreaux</h3><p class="mut">Touche-en un pour suivre son trajet depuis la GTL.</p><button id="plafs" type="button">${plafsOuverts() ? "Remettre les plafonds" : "Ouvrir tous les plafonds"}</button>` + [0, 1].filter(n => E.niv === 2 || E.niv === n).map(n => { const P = {}; for (const q of FOUR) if (q.n === n) (P[(q.dessert[0]?.piece || "Autres").replace("Dégagement et escalier", "Entrée").replace("Chambre 01", "Chambre")] ||= []).push(q); return Object.entries(P).map(([p, l]) => `<details><summary>${p}<span>${l.length}</span></summary><div class="four">${l.map(q => btF(q, `${q.rep}, Ø ${q.d}`)).join("")}</div></details>`).join(""); }).join("") + (E.ouverts.size ? `<button id="refermer" type="button">Remettre toutes les plaques</button>` : "") + `<h3>Hypothèses</h3><p class="mut">Les points électriques viennent de ton plan électrique. Le trajet des fourreaux et leur hauteur sont une proposition. L'eau et le chauffage ne sont pas dessinés. </p><p class="mut">Hauteur de 3,00 m partout, à confirmer dans l'extension. Hauteurs et allèges de plusieurs fenêtres supposées. Étage mesuré sur image, à 1 ou 2 cm près. Recoupe chaque mur sur place avant de découper.</p>`; return;
   }
-  const w = MUR[E.mur], P = pieces.filter(p => p.pan === w.id), p = E.piece; let h = `<button id="retour" type="button">Tous les murs</button><p class="lieu">${w.piece}, ${NIV[w.niv].toLowerCase()}</p><h2>${w.nom}</h2>` + `<button id="ouvrir" type="button" aria-pressed="${E.ouverts.has(w.id)}">${E.ouverts.has(w.id) ? "Remettre les plaques" : "Ouvrir ce mur"}</button>` + elevation(w);
+  const w = MUR[E.mur], P = pieces.filter(p => p.pan === w.id), p = E.piece; let h = `<button id="retour" type="button">Tous les murs</button><p class="lieu">${w.piece}, ${NIV[w.niv].toLowerCase()}</p><h2>${w.nom}</h2>` + `<button id="ouvrir" type="button" aria-pressed="${E.ouverts.has(w.id)}">${E.ouverts.has(w.id) ? "Remettre les plaques" : w.r ? "Ouvrir ce plafond" : "Ouvrir ce mur"}</button>` + elevation(w);
   if (p) {
     const ent = !p.tab && p.aire > p.l * p.h - .001, d = p.plaf ? [Math.max(p.l, p.h), Math.min(p.l, p.h)] : [p.h, p.l], dec = p.tab ? "Bande de tableau" : ent ? (d[0] > 2.999 && d[1] > 1.199 ? "Plaque entière" : "Coupe droite") : "Découpe autour d'une ouverture ou d'un angle";
     h += `<h3><i style="background:${CSS[p.type]}"></i>Plaque ${p.num}</h3>` + liste([["Type", TYPES[p.type].nom], ["Dimensions", `${cm(d[0])} × ${cm(d[1])} cm`], ["Découpe", dec], ["Épaisseur", p.nbc > 1 ? (p.couche ? "2e, visible" : "1re, cachée") : "Unique"], ["Débitée dans", `${TYPES[p.type].court} n° ${p.stock}`], ["Partage cette plaque", pieces.filter(q => q !== p && q.type === p.type && q.stock === p.stock).map(q => q.num).join(", ") || "Aucun autre morceau"]]);
   }
   h += coupeH(w) + dansMur(w);
   const mm = w.r ? null : w.z1 - w.z0 > 2.9 ? "Coupe les plaques 1 cm plus court que la hauteur, avec une cale en pied." : null;
-  h += `<h3>Le mur</h3>` + liste([["Repère", w.id], ["Système", w.sys], ["Dimensions", w.r ? null : `${fr(w.a1 - w.a0)} × ${fr(w.z1 - w.z0)} m`], ["Plaques", w.couches ? w.couches.map(c => TYPES[c].nom).join(" puis ") : TYPES[w.type].nom], ["Morceaux", String(P.length)], ["À noter", w.hypo || mm]]);
+  h += `<h3>${w.r ? "Le plafond" : "Le mur"}</h3>` + liste([["Repère", w.id], ["Système", w.sys], ["Dimensions", w.r ? null : `${fr(w.a1 - w.a0)} × ${fr(w.z1 - w.z0)} m`], ["Plaques", w.couches ? w.couches.map(c => TYPES[c].nom).join(" puis ") : TYPES[w.type].nom], ["Morceaux", String(P.length)], ["À noter", w.hypo || mm]]);
   f.innerHTML = h; if (!garde) f.scrollTop = 0;
 }
 const parNum = n => pieces.find(p => p.num === n);

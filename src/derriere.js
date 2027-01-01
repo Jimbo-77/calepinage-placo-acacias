@@ -56,6 +56,7 @@ export function coupe(w) {
   else c = [...av, { k: "vid", nom: "Ossature du bâti-support", mm: 47.5 }];
   return { total, couches: c };
 }
+export const passeDans = f => PLAFONDS.filter(c => f.segs.some(s => s.loc === c.id));
 export const epaisseur = o => NOM[o.sys];
 export const ENTRAXE = { tv: .4, gal: .4, c72: .4, mit: .6, fac: .6, hab: .6, gtl: .25, cof: .4 };
 const entraxe = o => o.sys === "fac" && o.pan.couches.includes("hab") ? .4 : ENTRAXE[o.sys];
@@ -72,26 +73,28 @@ export function volumes(pieces) {
     const os = o.cloison ? [i0, i1] : [av + dir * prof[0], av + dir * prof[1]].sort((a, b) => a - b);
     const la = o.cloison ? [i0, i1] : o.sys === "fac" ? [av + dir * .018, av + dir * .138] : o.sys === "hab" ? [av + dir * .0175, av + dir * .0475] : o.sys === "mit" ? [av, av + dir * .07] : null;
     if (la) la.sort((a, b) => a - b);
-    const J = new Set(); for (const p of pieces) if (o.pans.includes(p.pan) && !p.tab) for (const u of [p.bb[0], p.bb[2]]) if (u > o.a0 + .05 && u < o.a1 - .05) J.add(r3(u));
+    const J = new Set(); for (const p of pieces) if (o.pans.includes(p.pan) && !p.tab) for (const u of [p.bb[0], p.bb[2]]) if (u > o.a0 + .05 && u < o.a1 - .05) { if (o.pans.some(i => Math.abs(PAN[i].a0 - u) < .002 || Math.abs(PAN[i].a1 - u) < .002) && (u < o.a0 + .12 || u > o.a1 - .12)) continue; J.add(r3(u)); }
     const pas = entraxe(o), joints = [...J].sort((a, b) => a - b), base = joints[0] ?? o.a0, M = [o.a0 + .025, o.a1 - .025];
     for (const t of o.trous) for (const u of [t.a0 - .025, t.a1 + .025]) if (u > o.a0 && u < o.a1) M.push(u);
-    M.push(...joints);
+    for (const j of joints) if (M.every(m => Math.abs(m - j) > .03)) M.push(j);
     for (let u = base - Math.floor((base - o.a0) / pas) * pas; u < o.a1; u += pas) if (M.every(m => Math.abs(m - u) > .1)) M.push(r3(u));
     M.sort((a, b) => a - b);
     const larg = o.sys === "fac" || o.sys === "hab" ? .047 : .036, dbl = o.sys === "c72" || o.sys === "mit" || o.id === "c3";
     const mont = [], double = o.id === "KF"; // fond de niche : même ossature que le mur de la cuisine
     for (const m of M) {
       let S = [[o.z0, o.z1]]; for (const t of o.trous) if (m > t.a0 && m < t.a1) S = S.flatMap(([a, b]) => [[a, Math.min(b, t.z0)], [Math.max(a, t.z1), b]]).filter(([a, b]) => b - a > .03);
-      for (const [a, b] of S) for (const d of dbl ? [-.5, .5] : [0]) { const c = Math.max(o.a0 + larg / 2, Math.min(o.a1 - larg / 2, m + d * (larg + .003))); mont.push([c - larg / 2, a, c + larg / 2, b]); }
+      for (const [a, b] of S) for (const d of (dbl || (o.cloison && o.trous.some(t => Math.abs(m - t.a0 + .025) < .002 || Math.abs(m - t.a1 - .025) < .002))) && m > o.a0 + .05 && m < o.a1 - .05 ? [-.5, .5] : [0]) { const c = Math.max(o.a0 + larg / 2, Math.min(o.a1 - larg / 2, m + d * (larg + .003))); mont.push([c - larg / 2, a, c + larg / 2, b]); }
     }
     const rails = []; const tr = o.trous.map(t => [t.a0, t.z0, t.a1, t.z1]);
     for (const m of morceaux([o.a0, o.z0, o.a1, o.z0 + .03], [[o.a0, o.z0, o.a1, o.z1]], tr)) rails.push(...m.cel); rails.push([o.a0, o.z1 - .03, o.a1, o.z1]);
     for (const t of o.trous) { if (t.z1 < o.z1 - .1) rails.push([t.a0, t.z1, t.a1, t.z1 + .03]); if (t.z0 > .1) rails.push([t.a0, t.z0 - .03, t.a1, t.z0]); }
+    const lignes = []; // fourrures horizontales qui portent les appuis, contre le mur
+    if ((o.sys === "fac" || o.sys === "hab") && o.id !== "KF") for (const z of o.z0 ? [2.8] : [1.3, 2.6, ...(o.sys === "fac" && o.pan.couches.includes("hab") ? [1.95] : [])]) for (const m of morceaux([o.a0, z - .0235, o.a1, z + .0235], [[o.a0, o.z0, o.a1, o.z1]], tr)) lignes.push([m.bb[0], z - .0235, m.bb[2], z + .0235]);
     const plein = morceaux([o.a0, o.z0, o.a1, o.z1], [[o.a0, o.z0, o.a1, o.z1]], tr).flatMap(m => m.cel);
     // Axe des fourreaux dans l'épaisseur
     const axe = o.sys === "fac" ? av + dir * .0095 : (os[0] + os[1]) / 2;
     Object.assign(o, { i0, i1, os, montants: M, axeF: axe });
-    V.push({ o, os, mont: double ? [] : mont, rails: double ? [] : rails, la: double ? null : la, plein, film: o.sys === "fac" ? av + dir * .0178 : null });
+    V.push({ o, os, lignes, fond: dir > 0 ? [o.c1 - .018, o.c1] : [o.c0, o.c0 + .018], mont: double ? [] : mont, rails: double ? [] : rails, la: double ? null : la, plein, film: o.sys === "fac" ? av + dir * .0178 : null });
   }
   return V;
 }
@@ -106,7 +109,7 @@ export function fourrures() {
 
 // ---------- Fourreaux
 // Points et circuits : plan électrique. Trajets, hauteurs et colonne montante : proposition de tracé.
-const HP = .3, HPT = 1.15, PLEN = 2.955, GTL = { y: 3.62, x0: .19, x1: .61, z: 2.1 };
+const HP = .3, HPT = 1.15, PLEN = 2.972, GTL = { y: 3.62, x0: .19, x1: .61, z: 2.1 };
 const HAUT = p => p.nom.startsWith("Prises du plan") ? HPT : p.nom.startsWith("Volet") ? 2.75 : p.nom.includes("escalier") ? 2.3 : p.nom === "Sèche-linge" ? 1.2 : p.nom.startsWith("Éclairage sous") ? 1.45 : p.nom.startsWith("Pompe à chaleur, unité int") ? 1.2 : p.nom.startsWith("Télécommande") ? 1.3 : HP;
 const FORCE = { "Lave-linge": ["KF", 4.0], "Sèche-linge": ["KF", 4.3], "Nourrice et adoucisseur": ["KH", 4.97], "Éclairage sous meubles hauts": ["CB", 9.1], "Volet roulant du séjour, côté rue": ["FS", 1.19] };
 FORCE["Éclairage de l'escalier (RDC)"] = ["EG", 6.01]; // pas de plafond au-dessus de l'escalier
@@ -145,7 +148,7 @@ export function fourreaux() {
   const cibl = f => f.dehors ? PAN[f.dehors[0]].at : f.n ? 0 : f.pts[0].y, cx = f => f.n ? 2.3 : f.pts[0].x || 11.6;
   const nord = L.filter(f => f.n || (cibl(f) < 3.6 && cx(f) < 8)).sort((a, b) => cx(a) - cx(b)), sud = L.filter(f => !nord.includes(f)).sort((a, b) => cx(b) - cx(a)), T = [...nord, ...sud];
   const montee = L.filter(f => f.n); let iM = 0;
-  T.forEach((f, i) => { f.i = i; f.voie = r3(3.85 + .62 * i / (T.length - 1)); f.zp = PLEN + (i % 2 ? .014 : -.014); f.xg = r3(GTL.x0 + (GTL.x1 - GTL.x0) * ((i * 7) % T.length) / (T.length - 1)); });
+  T.forEach((f, i) => { f.i = i; f.voie = r3(3.85 + .62 * i / (T.length - 1)); f.zp = f.d > 30 ? PLEN : PLEN + (i % 2 ? .011 : -.011); f.xg = r3(GTL.x0 + (GTL.x1 - GTL.x0) * ((i * 7) % T.length) / (T.length - 1)); });
   for (const f of T) {
     const S = f.segs = []; let cur; // segment : { n, loc, a: [x, y, z], b: [x, y, z] }
     const va = (q, loc, n = cur.n) => { if (Math.hypot(...q.map((v, i) => v - cur.p[i])) > .004) S.push({ n, loc, a: cur.p, b: q }); cur = { n, p: q }; };
@@ -203,5 +206,22 @@ export function fourreaux() {
   ajt("Batterie en cave, puissance, en attente", "Batterie", 50, "Gaine ICTA Ø 50 vide, avec tire-fil", "att", [[.3, 3.62, .3], [.3, 3.62, .03], [.3, 4.0, .03], [5.4, 4.0, .03]], ["GT"], "WC");
   ajt("Batterie en cave, communication, en attente", "Batterie", 25, "Gaine ICTA Ø 25 vide, avec tire-fil", "att", [[.4, 3.62, .3], [.4, 3.62, .02], [.4, 4.1, .02], [5.4, 4.1, .02]], ["GT"], "WC");
   ajt("Arrivée de la fibre opérateur", "Fibre", 25, "Gaine ICTA Ø 25 avec tire-fil", "att", [[.3, 3.58, .5], [.1415, 3.9, .5], [-.42, 3.9, .5]], ["GT", "mac"], "Entrée", "Point d'entrée en façade à fixer avec l'opérateur.");
-  T.forEach((f, i) => f.id = i); return T;
+  T.forEach((f, i) => { f.id = i; f.segs = f.segs.flatMap(parZone); }); return T;
+}
+// Partage les parcours du plafond entre les pièces : chaque plafond s'ouvre séparément
+function parZone(s) {
+  if (s.loc !== "plaf") return [s];
+  const Z = PLAFONDS.filter(c => c.niv === s.n && !c.petit), ou = (x, y) => Z.find(c => c.r.some(r => x > r[0] - .001 && x < r[2] + .001 && y > r[1] - .001 && y < r[3] + .001)), k = [0, 1].find(i => Math.abs(s.a[i] - s.b[i]) > .002);
+  if (k === undefined) return [{ ...s, loc: ou(s.a[0], s.a[1])?.id || "plaf" }];
+  const lo = Math.min(s.a[k], s.b[k]), hi = Math.max(s.a[k], s.b[k]), C = [lo, hi]; for (const c of Z) for (const r of c.r) for (const v of [r[k], r[k + 2]]) if (v > lo + .002 && v < hi - .002) C.push(v);
+  C.sort((a, b) => a - b); const o = [];
+  for (let i = 0; i < C.length - 1; i++) { if (C[i + 1] - C[i] < .001) continue; const a = [...s.a], b = [...s.a]; a[k] = C[i]; b[k] = C[i + 1]; const loc = ou((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)?.id || "plaf", d = o[o.length - 1]; if (d && d.loc === loc) d.b = b; else o.push({ n: s.n, loc, a, b }); }
+  return o;
+}
+// Nombre de barres de 3,00 m, ouvrage par ouvrage
+export function ossature(V) {
+  const L = [], aj = (id, nom, niv, profil, T) => { let e = 0, m = 0; for (let t of T) { while (t > 2.9) { e++; t -= Math.min(t, 3); } if (t > .02) m += t; } L.push({ id, nom, niv, profil, entieres: e, metres: r3(m), T }); };
+  for (const v of V) { const o = v.o, pf = { mit: "M70", fac: "F530", hab: "F530" }[o.sys] || "M48"; const T = [...v.mont.map(m => m[3] - m[1]), ...v.lignes.map(l => l[2] - l[0])]; if (T.length) aj(o.pans.join(" + "), o.pan.nom, o.niv, pf, T); }
+  for (const { c, B } of fourrures()) aj(c.id, c.nom + ", " + c.piece.toLowerCase(), c.niv, "F530", B.map(b => Math.max(b[2] - b[0], b[3] - b[1])));
+  return L;
 }
