@@ -44,3 +44,8 @@ Bibliothèque : three.js (licence MIT).
 - Le bouton « GTL et tableaux » ouvre une vue rapprochée : appareils, capots, fils, fiche de chaque appareil et lien vers ses gaines.
 - `src/tableau.js` : appareils, ordre, calibres, références et hauteurs, repris de `index.html` du dépôt tableau-electrique-acacias. À régénérer si le tableau change.
 - `src/gtl.js` : dessin en volume. L'aspect des appareils, les profondeurs internes, le trajet des fils et le placard sont une représentation. Entraxe de 125 mm entre les rangées, selon la notice Legrand F01504.
+
+## Courbes des gaines
+
+- `src/courbes.js` arrondit le trajet d'équerre de `derriere.js`. Rayon visé : environ 8 fois le diamètre, réduit quand la place manque, jamais sous le minimum Legrand (fiche F00442FR : 48 mm en Ø 16, 60 en Ø 20, 75 en Ø 25, 160 en Ø 40, 200 en Ø 50).
+- La fiche d'une gaine affiche sa plus petite courbe. Les longueurs sont comptées sur le trajet d'équerre, donc un peu au-dessus du réel.

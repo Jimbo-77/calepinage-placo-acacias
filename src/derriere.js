@@ -3,6 +3,7 @@ import { PANS, PLAFONDS, TYPES, PLAQUE } from "./donnees.js";
 import { morceaux } from "./calepinage.js";
 import { POINTS } from "./points.js";
 import { gainesAir } from "./vmc.js";
+import { courber } from "./courbes.js";
 
 const PL = PLAQUE.e, r3 = v => Math.round(v * 1000) / 1000;
 export const PAN = Object.fromEntries(PANS.map(p => [p.id, p]));
@@ -158,12 +159,12 @@ export function fourreaux() {
   const montee = L.filter(f => f.n); let iM = 0;
   T.forEach((f, i) => { f.i = i; f.voie = r3(3.85 + .62 * i / (T.length - 1)); f.zp = f.d > 30 ? PLEN : PLEN + (i % 2 ? .011 : -.011); });
   // Dans la goulotte : courant fort au milieu, courants faibles à droite, sur 3 rangs
-  const couloir = (F, a, b, A, B) => F.forEach((f, i) => { const k = (i * 7) % F.length / Math.max(1, F.length - 1); f.xg = r3(A + (B - A) * k); f.pied = [r3(a + (b - a) * k), r3(3.735 + .017 * (i % 3)), GTL.pied]; });
+  const couloir = (F, a, b, A, B) => F.forEach((f, i) => { const k = (i * 7) % F.length / Math.max(1, F.length - 1); f.xg = r3(A + (B - A) * k); f.pied = [r3(a + (b - a) * k), r3(3.735 + .017 * (i % 3)), GTL.pied]; if (f.d >= 40) f.xg = f.pied[0]; });
   const fort = T.filter(f => f.fam === "cou" || f.rep === "PV" || (f.rep === "Chalet" && f.d === 40)), faible = T.filter(f => !fort.includes(f)); couloir(fort, .296, .458, GTL.x0 + .03, .5); couloir(faible, .487, .555, .515, GTL.x1);
   for (const f of T) {
     const S = f.segs = []; let cur; // segment : { n, loc, a: [x, y, z], b: [x, y, z] }
-    const va = (q, loc, n = cur.n) => { if (Math.hypot(...q.map((v, i) => v - cur.p[i])) > .004) S.push({ n, loc, a: cur.p, b: q }); cur = { n, p: q }; };
-    cur = { n: 0, p: f.pied }; va([f.xg, GTL.y, GTL.z], "gtl"); va([f.xg, GTL.y, f.zp], "plaf"); va([f.xg, f.voie, f.zp], "plaf");
+    const va = (q, loc, n = cur.n) => { if (Math.hypot(...q.map((v, i) => v - cur.p[i])) > .004) S.push({ n, loc, a: cur.p, b: q, de: cur.de }); else if (cur.de) { cur = { n, p: q, de: cur.de }; return; } cur = { n, p: q }; };
+    cur = { n: 0, p: f.pied }; va([f.pied[0], f.pied[1], GTL.z], "gtl"); va([f.pied[0], f.pied[1], f.zp], "plaf"); va([f.xg, f.pied[1], f.zp], "plaf"); va([f.xg, f.voie, f.zp], "plaf");
     let z = f.zp, direct = true;
     if (f.n) { // colonne montante dans la cloison chambre / salle d'eau
       const o = OUV.HA, xm = place("e1", 1.75 + 1.05 * iM++ / montee.length, o); va([xm, f.voie, z], "plaf"); va([xm, o.axeF, z], "plaf"); va([xm, o.axeF, 3.02], "plaf"); cur = { n: 1, p: [xm, o.axeF, -.28] }; va([xm, o.axeF, z], "e1"); f.colonne = 1;
@@ -179,12 +180,12 @@ export function fourreaux() {
     };
     while (reste.length) {
       reste.sort((a, b) => Math.hypot(a.x - cur.p[0], a.y - cur.p[1]) - Math.hypot(b.x - cur.p[0], b.y - cur.p[1]) + 20 * (a.n !== b.n ? a.n - b.n : 0)); const p = reste.shift();
-      const de = f.dehors || DEHORS[p.nom]; f.dessert.push(p);
-      if (p.t === "lum" && !de && !FORCE[p.nom] || p.nom === "Hotte") { remonte(); plafond(p.x, p.y); const zc = PLAFONDS.find(c => c.niv === p.n && !c.petit && c.r.some(r => p.x > r[0] && p.x < r[2] && p.y > r[1] && p.y < r[3]))?.z || 2.92; va([p.x, p.y, zc + .005], "plaf"); p.pos = [p.x, p.y, zc - .005]; p.plaf = 1; cur = { n: p.n, p: [p.x, p.y, z] }; murP = null; continue; }
-      if (f.mont) { plafond(p.x, p.y); va([p.x, p.y, 3.35], "plaf"); continue; }
+      const de = f.dehors || DEHORS[p.nom]; if (f.dessert.length && S.length) S.at(-1).fin = 1; f.dessert.push(p);
+      if (p.t === "lum" && !de && !FORCE[p.nom] || p.nom === "Hotte") { remonte(); plafond(p.x, p.y); const zc = PLAFONDS.find(c => c.niv === p.n && !c.petit && c.r.some(r => p.x > r[0] && p.x < r[2] && p.y > r[1] && p.y < r[3]))?.z || 2.92; va([p.x, p.y, zc + .03], "plaf"); p.pos = [p.x, p.y, zc - .005]; p.plaf = 1; cur = { n: p.n, p: [p.x, p.y, z], de: [p.x, p.y, zc + .03] }; murP = null; continue; }
+      if (f.mont) { p.y = f.voie; plafond(p.x, p.y); va([p.x, p.y, 3.35], "plaf"); continue; }
       if (ILOT(p)) { // descente dans le mur côté maison, puis au sol jusqu'à l'îlot
         if (!murP) { const o = OUV.CE, a = place("CE", 3.9, o); plafond(o.axeF, a); va([o.axeF, a, .02], "CE"); va([p.x, a, .02], "sol"); } else va([p.x, cur.p[1], .02], "sol");
-        va([p.x, p.y, .02], "sol"); va([p.x, p.y, .4], "sol"); p.pos = [p.x, p.y, .4]; cur = { n: 0, p: [p.x, p.y, .02] }; murP = { ilot: 1 }; p.sol = 1; continue;
+        va([p.x, p.y, .02], "sol"); va([p.x, p.y, .4], "sol"); p.pos = [p.x, p.y, .4]; cur = { n: 0, p: [p.x, p.y, .02], de: [p.x, p.y, .4] }; murP = { ilot: 1 }; p.sol = 1; continue;
       }
       if (de && de[0] === null) { const a = de[1]; remonte(); plafond(a, 5.24); va([a, 5.24, de[3]], "mac"); va([a, de[2], de[3]], "mac"); p.pos = cur.p; p.mac = 1; continue; }
       let w, a, zf = HAUT(p);
@@ -214,12 +215,16 @@ export function fourreaux() {
   const tc = T.find(f => f.nom === "Télécommande de la VMC"); tc.segs = tc.segs.filter(s => s.loc === "c5"); tc.long = null; delete tc.pied;
   // Gaines de la batterie et arrivée de la fibre : par le bas de la GTL et par la façade
   const ajt = (nom, rep, d, cable, fam, pts, loc, piece, note) => T.push({ nom, rep, d, cable, fam, n: 0, note, pts: [], dessert: [{ nom, piece, n: 0 }], segs: pts.slice(1).map((b, i) => ({ n: 0, loc: loc[i] || "sol", a: pts[i], b })), long: pts.slice(1).reduce((s, b, i) => s + Math.hypot(...b.map((v, j) => v - pts[i][j])), 0) });
-  ajt("Batterie en cave, puissance, en attente", "Batterie", 50, "Gaine ICTA Ø 50 vide, avec tire-fil", "att", [[.43, 3.75, .1], [.43, 3.75, .03], [.43, 4.0, .03], [5.4, 4.0, .03]], ["gtl"], "WC");
-  ajt("Batterie en cave, communication, en attente", "Batterie", 25, "Gaine ICTA Ø 25 vide, avec tire-fil", "att", [[.52, 3.75, .1], [.52, 3.75, .02], [.52, 4.1, .02], [5.4, 4.1, .02]], ["gtl"], "WC");
+  ajt("Batterie en cave, puissance, en attente", "Batterie", 50, "Gaine ICTA Ø 50 vide, avec tire-fil", "att", [[.43, 3.75, .4], [.43, 3.75, .03], [.43, 4.2, .03], [5.4, 4.2, .03]], ["gtl"], "WC");
+  ajt("Batterie en cave, communication, en attente", "Batterie", 25, "Gaine ICTA Ø 25 vide, avec tire-fil", "att", [[.52, 3.75, .4], [.52, 3.75, .02], [.52, 4.3, .02], [5.4, 4.3, .02]], ["gtl"], "WC");
   ajt("Arrivée de la fibre opérateur", "Fibre", 25, "Gaine ICTA Ø 25 avec tire-fil", "att", [[.5, 3.75, .612], [.1415, 3.75, .612], [-.42, 3.75, .612]], ["gtl", "mac"], "Entrée", "Point d'entrée en façade à fixer avec l'opérateur.");
-  T.forEach(f => { f.segs = f.segs.flatMap(parZone); }); T.push(...gainesAir(PLAFONDS, parZone)); T.forEach((f, i) => { f.id = i; }); return T;
+  T.push(...gainesAir(PLAFONDS, s => [s])); T.forEach(f => { courber(f); f.segs = f.segs.flatMap(parZone); f.arcs = f.arcs.map(zoneDe); }); T.forEach((f, i) => { f.id = i; }); return T;
 }
 // Partage les parcours du plafond entre les pièces : chaque plafond s'ouvre séparément
+function zoneDe(s) { // petit morceau de courbe : plafond au-dessus duquel il passe
+  if (s.loc !== "plaf") return s;
+  const x = (s.a[0] + s.b[0]) / 2, y = (s.a[1] + s.b[1]) / 2; return { ...s, loc: PLAFONDS.find(c => c.niv === s.n && !c.petit && c.r.some(r => x > r[0] - .001 && x < r[2] + .001 && y > r[1] - .001 && y < r[3] + .001))?.id || "plaf" };
+}
 function parZone(s) {
   if (s.loc !== "plaf") return [s];
   const Z = PLAFONDS.filter(c => c.niv === s.n && !c.petit), ou = (x, y) => Z.find(c => c.r.some(r => x > r[0] - .001 && x < r[2] + .001 && y > r[1] - .001 && y < r[3] + .001)), k = [0, 1].find(i => Math.abs(s.a[i] - s.b[i]) > .002);
