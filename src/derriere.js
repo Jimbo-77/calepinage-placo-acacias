@@ -78,7 +78,7 @@ export function volumes(pieces) {
     const av = n > 0 ? i1 : i0, dir = n > 0 ? -1 : 1; // nu arrière de la plaque et sens vers l'arrière
     const prof = { fac: [0, .0175], hab: [0, .0175], mit: [0, .07], gtl: [0, .048], cof: [0, .047], c72: [0, .048], vmc: [0, .0175], vmcs: [0, .0175] }[o.sys];
     const os = o.cloison ? [i0, i1] : [av + dir * prof[0], av + dir * prof[1]].sort((a, b) => a - b);
-    const la = SANS_LAINE.has(o.id) ? null : o.cloison ? [i0, i1] : o.sys === "fac" ? [av + dir * .018, av + dir * .138]  : o.sys === "mit" ? [av, av + dir * .07] : o.sys === "vmc" ? [av + dir * .0175, av + dir * .17] : null;
+    const la = SANS_LAINE.has(o.id) ? null : o.id === "KF" ? [av, av + dir * .048] : o.cloison ? [i0, i1] : o.sys === "fac" ? [av + dir * .018, av + dir * .138]  : o.sys === "mit" ? [av, av + dir * .07] : o.sys === "vmc" ? [av + dir * .0175, av + dir * .17] : null;
     if (la) la.sort((a, b) => a - b);
     const J = new Set(); for (const p of pieces) if (o.pans.includes(p.pan) && !p.tab) for (const u of [p.bb[0], p.bb[2]]) if (u > o.a0 + .05 && u < o.a1 - .05) { if (o.pans.some(i => Math.abs(PAN[i].a0 - u) < .002 || Math.abs(PAN[i].a1 - u) < .002) && (u < o.a0 + .12 || u > o.a1 - .12)) continue; J.add(r3(u)); }
     const pas = entraxe(o), joints = [...J].sort((a, b) => a - b), base = joints[0] ?? o.a0, M = [o.a0 + .025, o.a1 - .025];
@@ -102,7 +102,7 @@ export function volumes(pieces) {
     // Axe des gaines dans l'épaisseur
     const axe = o.sys === "fac" ? av + dir * .0095 : (os[0] + os[1]) / 2;
     Object.assign(o, { i0, i1, os, montants: M, axeF: axe });
-    V.push({ o, os, lignes, fond: dir > 0 ? [o.c1 - .018, o.c1] : [o.c0, o.c0 + .018], mont: double ? [] : mont, rails: double ? [] : rails, la: double ? null : la, plein, pleinLa: etire(0, 1), pleinFilm: etire(2, 3), film: o.sys === "fac" ? av + dir * .0178 : null });
+    V.push({ o, os, lignes, fond: dir > 0 ? [o.c1 - .018, o.c1] : [o.c0, o.c0 + .018], mont: double ? [] : mont, rails: double ? [] : rails, la: double && o.id !== "KF" ? null : la, plein, pleinLa: etire(0, 1), pleinFilm: etire(2, 3), film: o.sys === "fac" ? av + dir * .0178 : null });
   }
   return V;
 }
