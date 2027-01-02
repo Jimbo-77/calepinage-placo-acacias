@@ -23,7 +23,7 @@ h1{font-size:24px;margin-right:auto}
 .barre{position:absolute;left:0;right:0;display:flex;gap:6px;padding:10px 12px;overflow-x:auto;scrollbar-width:none;align-items:center;pointer-events:none}.barre>*{pointer-events:auto}
 .barre button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:40px;padding:0 12px;font-weight:500;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;flex:none}
 .barre [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-#lieux{top:0;flex-wrap:wrap}#bas{position:absolute;left:0;right:0;bottom:0;padding:4px 0;pointer-events:none}#bas .barre{position:static;padding-block:4px}#bas [hidden]{display:none}#bas [aria-pressed=false]{color:var(--mut);text-decoration:line-through}.sep{width:1px;height:24px;background:var(--mut);flex:none}
+#lieux{top:0;flex-wrap:wrap}#bas{position:absolute;left:0;right:0;bottom:0;padding:4px 0;pointer-events:none}#bas .barre{position:static;padding-block:4px}#bas [hidden]{display:none}#bas [aria-pressed=false]{color:var(--mut);text-decoration:line-through}#bas #gtlbar [aria-pressed=false]{color:inherit;text-decoration:none}.sep{width:1px;height:24px;background:var(--mut);flex:none}
 i{display:inline-block;width:16px;height:16px;border-radius:3px;border:1px solid #0005;flex:none;vertical-align:-2px;margin-right:0}h3 i,td i{margin-right:8px}
 #pad{display:none;position:absolute;right:12px;bottom:112px;grid-template:repeat(2,52px)/repeat(3,52px);gap:6px}.visite #pad{display:grid}#pad button{border:1px solid var(--line);background:var(--bg);border-radius:10px;touch-action:none;user-select:none;-webkit-user-select:none;display:grid;place-items:center}#pad svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 #pad [data-a=av]{grid-area:1/2}#pad [data-a=tg]{grid-area:2/1}#pad [data-a=ar]{grid-area:2/2}#pad [data-a=td]{grid-area:2/3}
@@ -39,7 +39,8 @@ details button{display:flex;gap:10px;width:100%;text-align:left;border:0;backgro
 .couches{list-style:none;padding:0;margin:8px 0 0}.couches li{display:flex;gap:10px;padding:6px 0;align-items:flex-start}.couches i{margin-top:3px}.couches span{flex:1}.couches b{font-weight:600;white-space:nowrap}
 #ouvrir{background:var(--ink);color:var(--bg);border:0;border-radius:8px;min-height:44px;padding:0 16px;font-weight:600;margin-top:12px}#refermer,#plafs{border:1px solid var(--line);background:none;border-radius:8px;min-height:44px;padding:0 14px;font-weight:500;margin-top:14px}
 #elev .mt{fill:#23251f;opacity:.16}#elev.ouvert .pl rect{fill-opacity:.35}#elev .fr{stroke-linecap:round}
-#retour{border:1px solid var(--line);background:none;border-radius:8px;min-height:40px;padding:0 14px;margin-bottom:12px;font-weight:500}
+.app button{display:flex;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:9px 4px;min-height:44px}.app button:hover{background:var(--soft)}.app b{width:4.6em;flex:none;color:var(--mut);font-weight:600}.app b:empty{display:none}.app small{display:block;font-size:14px;color:var(--mut)}
+#retour,.ret{border:1px solid var(--line);background:none;border-radius:8px;min-height:40px;padding:0 14px;margin-bottom:12px;font-weight:500}
 #elev{display:block;width:100%;max-height:340px;margin-top:14px;overflow:visible}#elev line{stroke:#23251f;stroke-width:1.6}#elev .n{fill:#1c1e19;text-anchor:middle;font-weight:600}#elev .c{fill:var(--ink);text-anchor:middle}#elev .cote{stroke:var(--mut);stroke-width:1.2;fill:none}.pl{cursor:pointer;outline:none}.pl:focus-visible rect{fill:#ffe14d}
 @media(max-width:860px){body{grid-template:auto minmax(0,56fr) minmax(0,44fr)/minmax(0,1fr)}#fiche{border-left:0;border-top:1px solid var(--line)}header{padding:8px 12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:10px}h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#lieux{flex-wrap:nowrap}header>*{flex:none}#aide,.visite #aide{display:none}#elev{max-height:240px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -49,11 +50,11 @@ details button{display:flex;gap:10px;width:100%;text-align:left;border:0;backgro
 <header><h1>Calepinage placo</h1>
 <div class="seg" id="niv" role="group" aria-label="Niveau"><button data-v="0" aria-label="Rez-de-chaussée">RDC</button><button data-v="1">Étage</button><button data-v="2">Les deux</button></div>
 <div class="seg" id="couche" role="group" aria-label="Épaisseur de plaque"><button data-v="vis">Plaques</button><button data-v="pre">1re épaisseur</button><button data-v="trans">Transparentes</button><button data-v="sans">Enlevées</button></div>
-<button class="chip" id="plaf">Plafonds</button><button class="chip" id="ep">Épaisseurs</button><button class="chip" id="mob">Mobilier</button><button class="chip" id="num">Numéros</button></header>
+<button class="chip" id="plaf">Plafonds</button><button class="chip" id="ep">Épaisseurs</button><button class="chip" id="gtl">GTL</button><button class="chip" id="mob">Mobilier</button><button class="chip" id="num">Numéros</button></header>
 <main id="vue"><canvas id="scene" aria-label="Maquette 3D de la maison"></canvas>
 <div class="barre" id="lieux"></div><p id="aide">Glisse pour regarder. Flèches ou ZQSD pour marcher, ou clique au sol.</p>
 <div id="pad"><button data-a="av" aria-label="Avancer"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button data-a="tg" aria-label="Tourner à gauche"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><button data-a="ar" aria-label="Reculer"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-a="td" aria-label="Tourner à droite"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
-<div id="bas"><div class="barre" id="derriere" role="group" aria-label="Derrière les plaques" hidden></div><div class="barre" id="legende" role="group" aria-label="Types de plaque"></div></div></main>
+<div id="bas"><div class="barre" id="derriere" role="group" aria-label="Derrière les plaques" hidden></div><div class="barre" id="gtlbar" role="group" aria-label="Vues de la GTL" hidden></div><div class="barre" id="legende" role="group" aria-label="Types de plaque"></div></div></main>
 <aside id="fiche" aria-live="polite"></aside>
 <script>/*BUNDLE*/</script>
 </body>

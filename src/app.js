@@ -4,6 +4,8 @@ import { PANS, PLAFONDS, TYPES, PLAQUE, TABLEAU, H, FAUX_PLAFOND } from "./donne
 import { calepiner } from "./calepinage.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { OUVRAGES, OUV, PAN, coupe, volumes, fourrures, fourreaux, epaisseur, passeDans } from "./derriere.js";
+import { creerGTL, INFO, VUES, ORIG } from "./gtl.js";
+import { RANGEES } from "./tableau.js";
 import { CAISSON, PLACARD, REJET } from "./vmc.js";
 
 const $ = s => document.querySelector(s), fr = (v, d = 2) => v.toFixed(d).replace(".", ","), cm = v => String(Math.round(v * 1000) / 10).replace(".", ",");
@@ -12,7 +14,7 @@ const DER = { cou: ["Gaines 230 V", "#d8412f"], net: ["Réseau, TV, fibre", "#1d
 const MUR = Object.fromEntries([...PANS, ...PLAFONDS].map(p => [p.id, p])), NIV = ["Rez-de-chaussée", "Étage"];
 const COUL = { std: 0xd9d3c4, hyd: 0x6fb487, pho: 0x6b9fd6, hab: 0xe08a3c }, CSS = { std: "#d9d3c4", hyd: "#6fb487", pho: "#6b9fd6", hab: "#e08a3c" };
 const DZ = 3.3, ECART = 1.6; // hauteur d'étage, écart de la vue éclatée
-const E = { niv: 0, types: new Set(Object.keys(TYPES)), couche: "vis", der: new Set(Object.keys(DER)), ouverts: new Set(), four: null, ep: true, plaf: false, num: true, mob: false, mode: "orbite", mur: null, piece: null, place: null };
+const E = { niv: 0, types: new Set(Object.keys(TYPES)), couche: "vis", der: new Set(Object.keys(DER)), ouverts: new Set(), four: null, ep: true, plaf: false, num: true, mob: false, gtl: true, capots: true, app: null, vueG: null, mode: "orbite", mur: null, piece: null, place: null };
 
 // ---------- Scène
 const toile = $("#scene"), rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true });
@@ -114,10 +116,14 @@ for (const r of [[-.4, -.2, 8.4, 4.58], [-.4, 4.58, 4.68, 5.67], [7.06, 4.58, 8.
 for (const r of [[-.4, -.2, 8.4, 0], [-.4, 0, 0, 5.67], [8, 0, 8.4, 5.67], [0, 5.27, 8, 5.67]]) boite(1, r[0], r[1], r[2], r[3], 0, MU, gris);
 for (let i = 0; i < 14; i++) boite(0, 4.72 + i * .167, 4.62, 4.72 + (i + 1) * .167, 5.25, 0, (i + 1) * 3.3 / 15, bois);
 const mobilier = [], meub = (...a) => mobilier.push(boite(...a));
-meub(0, 1.484, 3.655, 3.196, 3.685, 1.0, 1.98, ecran); meub(0, .18, 3.73, .62, 3.86, .1, 2.6, meuble); // TV 77", GTL
+meub(0, 1.484, 3.655, 3.196, 3.685, 1.0, 1.98, ecran); // TV 77"
 meub(0, 8.5, 4.5, 11.6, 5.11, 0, .9, meuble); meub(0, 11.0, 3.25, 11.6, 4.5, 0, 2.1, meuble); meub(0, 8.5, 4.78, 9.15, 5.12, 1.5, 2.2, meuble); meub(0, 10.9, 4.78, 11.6, 5.12, 2.1, 2.2, meuble);
 meub(1, .767, .17, 2.366, 2.17, 0, .5, meuble); meub(1, .767, .11, 2.366, .17, 0, 1.0, meuble); // lit 160 × 200
 for (const w of PANS) for (const t of w.trous) if (t.fen || (w.fac && t.a1 - t.a0 > 2)) { const v = new THREE.Mesh(new THREE.PlaneGeometry(t.a1 - t.a0, t.z1 - t.z0), vitre); const k = w.at - w.n * .22; v.position.set(w.axe === "x" ? (t.a0 + t.a1) / 2 : k, (t.z0 + t.z1) / 2, w.axe === "x" ? k : (t.a0 + t.a1) / 2); if (w.axe === "y") v.rotation.y = Math.PI / 2; v.raycast = () => { }; groupes[w.id].add(v); }
+
+// ---------- GTL et tableaux
+const G = creerGTL(rendu, FOUR); groupes.GT.add(G.g); document.fonts?.ready.then(() => { G.peindre(); sale = true; });
+const gtlVisible = () => E.gtl && !["GT", "GC", "EA"].some(i => E.mur === i || E.ouverts.has(i));
 
 // ---------- Affichage
 const visible = p => {
@@ -127,14 +133,14 @@ const visible = p => {
 const ouvert = () => E.couche === "trans" || E.couche === "sans";
 function dedans() { // ce qui se voit derrière les plaques
   const tout = ouvert(), ouv = o => tout || (o && o.pans.some(p => E.ouverts.has(p)));
-  for (const m of DEDANS) { const u = m.userData, s = u.f && E.four === u.f; m.visible = s || (!(u.f && E.four) && E.der.has(u.k) && (u.loc === "combles" ? E.mode !== "visite" : u.plaf ? tout || E.ouverts.has(u.plaf) : u.f ? (u.loc === "plaf" ? tout || [...E.ouverts].some(i => MUR[i].r && MUR[i].niv === u.niv) : MUR[u.loc]?.r ? tout || E.ouverts.has(u.loc) : ["sol", "mac"].includes(u.loc) ? tout : ouv(u.loc === "GT" ? OUV.GT : OUVRAGES.find(o => o.id === u.loc))) : ouv(u.o))); if (u.f) { m.material = s ? MD.sel : MD[u.k]; m.renderOrder = s ? 4 : 0; } }
-  for (const m of HUIS) m.visible = !ouv(m.userData.o) || E.couche === "trans"; for (const s of EPS) s.visible = E.ep && E.mode !== "visite";
+  for (const m of DEDANS) { const u = m.userData, s = u.f && E.four === u.f; if (u.loc === "gtl") { m.visible = s || (!E.four && E.der.has(u.k) && (tout || (!E.capots && gtlVisible()))); m.material = s ? MD.sel : MD[u.k]; m.renderOrder = s ? 4 : 0; continue; } m.visible = s || (!(u.f && E.four) && E.der.has(u.k) && (u.loc === "combles" ? E.mode !== "visite" : u.plaf ? tout || E.ouverts.has(u.plaf) : u.f ? (u.loc === "plaf" ? tout || [...E.ouverts].some(i => MUR[i].r && MUR[i].niv === u.niv) : MUR[u.loc]?.r ? tout || E.ouverts.has(u.loc) : ["sol", "mac"].includes(u.loc) ? tout : ouv(u.loc === "GT" ? OUV.GT : OUVRAGES.find(o => o.id === u.loc))) : ouv(u.o))); if (u.f) { m.material = s ? MD.sel : MD[u.k]; m.renderOrder = s ? 4 : 0; } }
+  for (const m of HUIS) m.visible = !ouv(m.userData.o) || E.couche === "trans"; for (const s of EPS) s.visible = E.ep && E.mode !== "visite" && !E.vueG;
   for (const m of COMBLES) m.visible = E.der.has("air") && E.mode !== "visite";
 }
 function maj() {
   etages[0].visible = E.niv !== 1; etages[1].visible = E.niv !== 0; etages[1].position.y = E.niv === 2 ? DZ + ECART : 0;
-  for (const p of pieces) { p.o.visible = visible(p); const s = E.piece === p, mu = E.mur === p.pan; p.m.material = s ? choisi : (E.couche === "trans" ? clairs : mats)[p.type]; p.li.material = mu ? blanc : noir; if (p.lab) p.lab.visible = E.num; }
-  mobilier.forEach(m => m.visible = E.mob); dedans();
+  for (const p of pieces) { p.o.visible = visible(p); const s = E.piece === p, mu = E.mur === p.pan; p.m.material = s ? choisi : (E.couche === "trans" ? clairs : mats)[p.type]; p.li.material = mu ? blanc : noir; if (p.lab) p.lab.visible = E.num && !E.vueG && !(p.pan === "GT" && gtlVisible()); }
+  mobilier.forEach(m => m.visible = E.mob); G.g.visible = gtlVisible(); G.ouvrir(!E.capots); G.choisir(E.app); dedans();
   sale = true;
 }
 // En vue d'ensemble, un mur vu de dos s'efface pour laisser voir l'intérieur.
@@ -145,12 +151,18 @@ function faces() { for (const g of Object.values(groupes)) { const u = g.userDat
 let cap = 0, incl = 0; const pos = new THREE.Vector2(6, 1.8), touches = new Set();
 const LIEUX = { "Séjour": [0, 5.6, 1.0, 215], "Entrée": [0, 1.0, 4.6, 75], "WC": [0, 4.95, 4.1, 60], "Cellier": [0, 7.5, 4.9, 325], "Cuisine": [0, 9.2, 1.0, 145], "Chambre": [1, 3.9, 2.6, 300], "Bureau": [1, 7.3, 2.6, 300], "Salle d'eau": [1, 2.3, 4.7, 315], "Palier": [1, 7.4, 4.2, 280] };
 const murs2D = n => PANS.filter(w => w.niv === n && !w.z0 && w.z1 > 1.5).map(w => ({ axe: w.axe, at: w.at, seg: w.trous.filter(t => !t.fen && !(w.fac)).reduce((s, t) => s.flatMap(([a, b]) => [[a, Math.min(b, t.a0)], [Math.max(a, t.a1), b]].filter(([x, y]) => y - x > .01)), [[w.a0, w.a1]]) }));
-const MURS2D = [murs2D(0), murs2D(1)];
+const MURS2D = [murs2D(0), murs2D(1)]; MURS2D[0].push({ axe: "x", at: 3.84, seg: [[.15, 1.19]] }, { axe: "y", at: 1.19, seg: [[3.53, 3.84]] }); // GTL et placard
 function libre(x0, y0, x1, y1) { const R = .16; for (const w of MURS2D[E.niv]) { const [p0, p1, q] = w.axe === "x" ? [y0, y1, (x0 + x1) / 2] : [x0, x1, (y0 + y1) / 2]; const d0 = p0 - w.at, d1 = p1 - w.at; if ((Math.abs(d1) < R && Math.abs(d1) < Math.abs(d0)) || d0 * d1 < 0) if (w.seg.some(([a, b]) => q > a - .1 && q < b + .1)) return false; } const mx = E.niv ? 7.85 : 11.62; return x1 > .3 && x1 < mx - .15 && y1 > .2 && y1 < 5.15; }
 function avance(dx, dy) { if (libre(pos.x, pos.y, pos.x + dx, pos.y)) pos.x += dx; if (libre(pos.x, pos.y, pos.x, pos.y + dy)) pos.y += dy; }
 function placer() { cam.position.set(pos.x, 1.6, pos.y); cam.rotation.set(0, 0, 0); cam.rotation.order = "YXZ"; cam.rotation.y = -cap; cam.rotation.x = incl; sale = true; }
-function aller(nom) { couper(); const [n, x, y, c] = LIEUX[nom]; E.place = nom; if (E.niv !== n) { E.niv = n; } E.mode = "visite"; pos.set(x, y); cap = c * Math.PI / 180; incl = 0; orb.enabled = false; cam.fov = 72; cam.updateProjectionMatrix(); placer(); maj(); boutons(); }
-function orbite(v) { couper();
+function aller(nom) { couper(); E.app = E.vueG = null; const [n, x, y, c] = LIEUX[nom]; E.place = nom; if (E.niv !== n) { E.niv = n; } E.mode = "visite"; pos.set(x, y); cap = c * Math.PI / 180; incl = 0; orb.enabled = false; cam.fov = 72; cam.updateProjectionMatrix(); placer(); maj(); boutons(); }
+function allerGTL(vue = "Toute la GTL", id = null) { // vue rapprochée, de face, depuis l'entrée
+  couper(); if (E.niv !== 0) E.niv = 0; E.gtl = true; for (const i of ["GT", "GC", "EA"]) E.ouverts.delete(i); E.mur = E.piece = E.four = E.place = null; E.mode = "orbite"; E.vueG = vue; E.app = id; orb.enabled = true; orb.minDistance = .22; cam.fov = 40; cam.near = .02; cam.rotation.order = "XYZ";
+  const [x, z, h] = VUES[vue], a = toile.clientWidth / toile.clientHeight, l = vue === "Toute la GTL" ? 1250 : vue === "Placard" ? 640 : 400, d = Math.max(h, l / a) / 2000 / Math.tan(20 * Math.PI / 180) * 1.12; orb.target.set(ORIG.x + x / 1000, z / 1000, 3.8); cam.position.set(orb.target.x + d * .1, orb.target.y + d * .05, 3.8 + d); cam.updateProjectionMatrix(); orb.update(); maj(); fiche(); boutons();
+}
+const vueDe = id => { const p = G.centre(id)?.p; if (!p) return "Toute la GTL"; const z = p.y * 1000; return p.x > .4 ? "Placard" : z > 2085 || z < 220 ? "Toute la GTL" : z > 1815 ? "Télérupteurs" : z > 1165 ? "Tableau" : z > 890 ? "Enedis" : z > 610 ? "Communication" : "Réseau"; };
+function choisirApp(id, vue) { if (vue || !E.vueG) return allerGTL(vueDe(id), id); E.app = id; E.mur = E.piece = E.four = null; maj(); fiche(); boutons(); }
+function orbite(v) { couper(); E.app = E.vueG = null; orb.minDistance = 1; cam.near = .05;
   E.mode = "orbite"; E.place = null; orb.enabled = true; cam.fov = 45; cam.rotation.order = "XYZ"; const etroit = toile.clientWidth / toile.clientHeight < 1, k = (etroit ? 1.75 : 1.05) * (E.niv === 2 ? 1.35 : 1), cx = E.niv === 1 ? 4 : 5.7, cy = 2.7;
   const h = E.niv === 2 ? 3.6 : .8; orb.target.set(cx, h, cy);
   if (v === "haut") cam.position.set(cx, h + (E.niv === 2 ? 17 : 15.5) * k, cy + .01); else cam.position.set(cx - 5.2 * k, h + 9.2 * k + (E.niv === 2 ? 1 : 0), cy + 9.5 * k);
@@ -162,25 +174,30 @@ const chip = (b, on) => b.setAttribute("aria-pressed", on);
 function boutons() {
   document.querySelectorAll("#niv button").forEach(b => chip(b, +b.dataset.v === E.niv)); document.querySelectorAll("#couche button").forEach(b => chip(b, b.dataset.v === E.couche));
   document.querySelectorAll("#legende button").forEach(b => chip(b, E.types.has(b.dataset.t))); chip($("#plaf"), E.plaf); chip($("#num"), E.num); chip($("#mob"), E.mob); chip($("#ep"), E.ep);
-  const d = ouvert() || E.ouverts.size > 0; $("#derriere").hidden = !d; document.querySelectorAll("#derriere button").forEach(b => chip(b, E.der.has(b.dataset.d)));
-  document.querySelectorAll("#lieux button").forEach(b => chip(b, b.dataset.l === E.place)); document.body.classList.toggle("visite", E.mode === "visite");
+  chip($("#gtl"), E.gtl); $("#gtlbar").hidden = !E.vueG; document.querySelectorAll("#gtlbar [data-vue]").forEach(b => chip(b, b.dataset.vue === E.vueG)); $("#capots").textContent = E.capots ? "Ouvrir les capots" : "Remettre les capots"; $("#legende").hidden = !!E.vueG;
+  const d = (ouvert() || E.ouverts.size > 0) && !E.vueG; $("#derriere").hidden = !d; document.querySelectorAll("#derriere button").forEach(b => chip(b, E.der.has(b.dataset.d)));
+  document.querySelectorAll("#lieux button").forEach(b => chip(b, b.dataset.l === "GTL" ? !!E.vueG : b.dataset.l === E.place)); document.body.classList.toggle("visite", E.mode === "visite");
 }
 $("#legende").innerHTML = Object.entries(TYPES).map(([k, t]) => `<button data-t="${k}" aria-pressed="true"><i style="background:${CSS[k]}"></i>${t.nom}</button>`).join("");
 $("#derriere").innerHTML = Object.entries(DER).map(([k, [n, c]]) => `<button data-d="${k}"><i style="background:${c}"></i>${n}</button>`).join("");
-$("#lieux").innerHTML = `<button data-v="ens">Vue d'ensemble</button><button data-v="haut">Vue de dessus</button><span class="sep"></span>` + Object.keys(LIEUX).map(l => `<button data-l="${l}">${l}</button>`).join("");
+$("#gtlbar").innerHTML = `<button id="capots" type="button"></button><span class="sep"></span>` + Object.keys(VUES).map(v => `<button data-vue="${v}">${v}</button>`).join("");
+$("#lieux").innerHTML = `<button data-v="ens">Vue d'ensemble</button><button data-v="haut">Vue de dessus</button><button data-l="GTL">GTL et tableaux</button><span class="sep"></span>` + Object.keys(LIEUX).map(l => `<button data-l="${l}">${l}</button>`).join("");
 addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.closest("#niv")) { E.niv = +b.dataset.v; fermer(); orbite(); }
   else if (b.closest("#couche")) { E.couche = b.dataset.v; if (E.piece && !visible(E.piece)) E.piece = null; maj(); fiche(); boutons(); }
   else if (b.closest("#legende")) { const t = b.dataset.t; E.types.has(t) ? E.types.delete(t) : E.types.add(t); maj(); boutons(); }
   else if (b.closest("#derriere")) { const t = b.dataset.d; E.der.has(t) ? E.der.delete(t) : E.der.add(t); maj(); boutons(); }
+  else if (b.id === "gtl") { E.gtl = !E.gtl; if (!E.gtl && E.vueG) { fermer(); orbite(); } maj(); boutons(); }
+  else if (b.id === "capots") { E.capots = !E.capots; maj(); boutons(); }
+  else if (b.dataset.vue) allerGTL(b.dataset.vue); else if (b.dataset.app) choisirApp(b.dataset.app, true); else if (b.id === "retourG") { E.app = null; maj(); fiche(); }
   else if (b.id === "ep") { E.ep = !E.ep; maj(); boutons(); }
   else if (b.id === "ouvrir") { E.ouverts.has(E.mur) ? E.ouverts.delete(E.mur) : E.ouverts.add(E.mur); E.piece = null; maj(); fiche(true); boutons(); $("#ouvrir").focus(); }
   else if (b.id === "plafs") { const o = plafsOuverts(); PLAFS.forEach(i => o ? E.ouverts.delete(i) : E.ouverts.add(i)); maj(); fiche(true); boutons(); $("#plafs").focus(); }
   else if (b.id === "refermer") { E.ouverts.clear(); maj(); fiche(); boutons(); }
   else if (b.dataset.f) choisirFour(FOUR[+b.dataset.f], true);
   else if (b.id === "plaf") { E.plaf = !E.plaf; maj(); boutons(); } else if (b.id === "mob") { E.mob = !E.mob; maj(); boutons(); } else if (b.id === "num") { E.num = !E.num; maj(); boutons(); }
-  else if (b.dataset.l) aller(b.dataset.l); else if (b.closest("#lieux")) orbite(b.dataset.v);
+  else if (b.dataset.l === "GTL") allerGTL(); else if (b.dataset.l) { fermer(); aller(b.dataset.l); } else if (b.closest("#lieux")) { const g = E.vueG; orbite(b.dataset.v); if (g) fiche(); }
   else if (b.dataset.mur) choisirMur(b.dataset.mur, true); else if (b.id === "retour") fermer();
 });
 // Coupe la maison devant le mur choisi, pour que rien ne le cache
@@ -190,10 +207,10 @@ function couper(w) {
   const d = Math.min(3.2, ...PANS.filter(q => q.niv === w.niv && q.axe === w.axe && q.n === -w.n && q.a0 < w.a1 - .3 && q.a1 > w.a0 + .3).map(q => (q.at - w.at) * w.n).filter(v => v > .5)) - .03;
   const n = groupes[w.id].userData.n; coupeVue.normal.copy(n).negate(); coupeVue.constant = (w.at + w.n * d) * w.n; rendu.clippingPlanes = [coupeVue];
 }
-function fermer() { couper(); E.mur = E.piece = E.four = null; maj(); fiche(); }
+function fermer() { couper(); E.mur = E.piece = E.four = E.app = null; maj(); fiche(); }
 function choisirMur(id, vue) {
   if (vue) couper();
-  const w = MUR[id]; E.mur = id; E.piece = E.four = null; if (w.r) E.plaf = true;
+  const w = MUR[id]; if (E.vueG) { orbite(); } E.app = null; E.mur = id; E.piece = E.four = null; if (w.r) E.plaf = true;
   if (vue) { if (E.mode === "visite" && E.niv === w.niv) { } else if (E.niv !== 2 && E.niv !== w.niv) { E.niv = w.niv; orbite(); } if (E.mode === "visite" && w.r) leverYeux(w); else if (E.mode === "visite") regarder(w); else if (w.r) { const c = groupes[id].userData.c, y = groupes[id].parent, L = Math.max(...w.r.map(q => Math.max(q[2] - q[0], q[3] - q[1]))); etages[1].position.y = E.niv === 2 ? DZ + ECART : 0; orb.target.set(c.x, 2.9 + y.position.y, c.z); cam.position.copy(orb.target).add(new THREE.Vector3(0, L * 1.25 + 2, .9)); orb.update(); } else { const g = groupes[id].userData, k = groupes[id].parent, L = Math.max(w.a1 - w.a0, 3); etages[1].position.y = E.niv === 2 ? DZ + ECART : 0; orb.target.copy(g.c).setY(1.4 + k.position.y); if (E.niv !== 2) couper(w); cam.position.copy(orb.target).addScaledVector(g.n, L * 1.15 + 1.6).add(new THREE.Vector3(0, 2.6, 0)); orb.update(); } }
   maj(); fiche(); boutons();
 }
@@ -223,12 +240,12 @@ function elevation(w) {
   return `<svg id="elev"${(ouvert() || E.ouverts.has(w.id)) ? ' class="ouvert"' : ""} viewBox="${-6} ${-6} ${W + 12} ${Hh + (w.r ? 12 : t * 2.8 + 6)}" role="img" aria-label="Élévation du mur">${s}</svg><p class="mut petit">${w.r ? "Vu de dessus, la façade rue est à gauche." : "Vu depuis la pièce. Cotes en cm."}</p>`;
 }
 const liste = (a) => `<dl>${a.filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
-const murDe = l => l === "GT" ? "GTL" : l === "plaf" ? "plafond" : l === "sol" ? "sol" : l === "mac" ? "mur maçonné" : null;
-function choisirFour(f, liste) { if (!liste || !E.mur) E.mur = null; E.piece = null; E.four = f; const N = new Set(f.m.map(m => etages.indexOf(m.parent))), v = N.size > 1 ? 2 : [...N][0]; if (liste && !E.mur && E.niv !== v) { E.niv = v; orbite(); } maj(); fiche(); boutons(); }
+const murDe = l => l === "GT" || l === "gtl" ? "GTL" : l === "plaf" ? "plafond" : l === "sol" ? "sol" : l === "mac" ? "mur maçonné" : null;
+function choisirFour(f, liste) { if (!liste || !E.mur) E.mur = null; E.piece = E.app = null; E.four = f; if (E.vueG) { liste = true; E.vueG = null; E.niv = -1; } const N = new Set(f.m.map(m => etages.indexOf(m.parent))), v = N.size > 1 ? 2 : [...N][0]; if (liste && !E.mur && E.niv !== v) { E.niv = v; orbite(); } maj(); fiche(); boutons(); }
 const btF = (f, t) => `<button data-f="${f.id}"><i style="background:${DER[f.fam][1]}"></i><span>${f.nom}<small>${t}</small></span></button>`;
 function ficheFour(fr0) {
   const w = E.mur && MUR[E.mur], mac = fr0.dessert.some(p => p.mac && !DEH(p)), d = fr0.dessert.filter(p => p.pos || p.t === "sup" || !p.t), notes = [fr0.note, fr0.colonne && "Il monte à l'étage dans la cloison entre la chambre et la salle d'eau, hors de la douche.", mac && "Une prise est sur le mur de droite, sans doublage : il faut une saignée.", fr0.d >= 20 && fr0.segs.some(s => OUV[s.loc]?.sys === "fac") && "Derrière les façades, le vide des fourrures fait environ 17 mm : ce diamètre ne passe pas sans avancer un peu la plaque."].filter(Boolean);
-  return `<button id="retour" type="button">${w ? "Fermer" : "Tous les murs"}</button><p class="lieu">${fr0.fam === "air" ? "Gaine d'air" : "Gaine électrique " + fr0.rep}</p><h2>${fr0.nom}</h2>` + liste([["Diamètre", `Ø ${fr0.d} mm`], ["Contenu", fr0.cable], ["Plafonds", passeDans(fr0).map(c => c.piece).join(", ")], ["Longueur", fr0.long ? `Environ ${Math.ceil(fr0.long)} m` : null], ["Dessert", fr0.dessert.map(p => p.piece + (p.pan ? `, ${(PAN[p.pan].nom[0].toLowerCase() + PAN[p.pan].nom.slice(1))} (${p.pan})` : "")).filter((v, i, a) => a.indexOf(v) === i).join("<br>")]]) + notes.map(n => `<p>${n}</p>`).join("") + `<p class="mut petit">Trajet et hauteur proposés, à valider avant la pose.${fr0.fam === "air" ? "" : " Longueur sans les réserves de câble."}</p>`;
+  return `<button id="retour" type="button">${w ? "Fermer" : "Tous les murs"}</button><p class="lieu">${fr0.fam === "air" ? "Gaine d'air" : "Gaine électrique " + fr0.rep}</p><h2>${fr0.nom}</h2>` + liste([["Diamètre", `Ø ${fr0.d} mm`], ["Contenu", fr0.cable], ["Plafonds", passeDans(fr0).map(c => c.piece).join(", ")], ["Longueur", fr0.long ? `Environ ${Math.ceil(fr0.long)} m` : null], ["Dessert", fr0.dessert.map(p => p.piece + (p.pan ? `, ${(PAN[p.pan].nom[0].toLowerCase() + PAN[p.pan].nom.slice(1))} (${p.pan})` : "")).filter((v, i, a) => a.indexOf(v) === i).join("<br>")]]) + notes.map(n => `<p>${n}</p>`).join("") + (fr0.appareil ? `<h3>Départ à la GTL</h3><div class="app">${btA(INFO[fr0.appareil])}</div>` : "") + `<p class="mut petit">Trajet et hauteur proposés, à valider avant la pose.${fr0.fam === "air" ? "" : " Longueur sans les réserves de câble."}</p>`;
 }
 const DEH = p => p.piece === "Extérieur";
 function coupeH(w) { // coupe horizontale à l'échelle
@@ -252,8 +269,19 @@ function gainesPlafond(w) { // d'abord ce qui sort ici (lumières), puis ce qui 
   const B = L => `<div class="four">${L.map(([f, t]) => btF(f, t)).join("")}</div>`;
   return (P.length ? `<h3>Sorties dans ce plafond</h3>` + B(P) : "") + `<h3>Gaines qui traversent</h3>` + (T.length ? `<p class="mut petit">${T.length} gaines, repérées sur le plan ci-dessus.</p>` + B(T) : `<p>Aucune gaine ne traverse ce plafond.</p>`);
 }
+const btA = (e, t) => `<button data-app="${e.id}"><b>${e.l || ""}</b><span>${e.nom.replace(/^[A-ZÉ0-9-]+ – /, "").replace(/^Télérupteur – /, "").replace(/^./, c => c.toUpperCase())}${t ? `<small>${t}</small>` : ""}</span></button>`;
+function ficheGTL() {
+  const bl = l => l.map(i => btA({ ...INFO[i], l: "" })).join(""), dt = (t, n, h) => `<details class="app"><summary>${t}<span>${n}</span></summary>${h}</details>`;
+  return `<h2>GTL et tableaux</h2><p>Touche un appareil pour voir son rôle, sa référence et les gaines qui en partent. Ouvre les capots pour voir les fils.</p><h3>Tableaux</h3>` + RANGEES.map((r, i) => dt(i ? r.t : "Télérupteurs", r.items.length, `<p class="mut petit">${i ? r.s.replace(/^./, c => c.toUpperCase()) : "11 retenus, 5 places en option, 2 libres"}.</p>` + r.items.map(e => btA(e, e.k === "dj" ? `${e.cal} A, ${e.ref.replace("Legrand ", "")}` : e.k === "id" ? `${e.cal} A, 30 mA type ${e.bas ? "F" : "A"}` : e.opt ? "En option" : "")).join(""))).join("")
+    + `<h3>Reste de la GTL</h3><div class="app">${bl(["GTL_GOUL", "GTL_PC", "LINKY", "AGCP", "GTL_COM", "C_DTIO", "C_ALIM", "GTL_SUP", "C_CORE", "C_SW2", "BT", "GTL_TERRE", "PLACARD", "NAS", "NUC"])}</div><h3>Ce qui est exact</h3><p class="mut">Les hauteurs, l'ordre des appareils, les calibres et les références viennent de ton schéma du tableau. Le dessin des appareils, le trajet des fils et le placard sont une représentation. Aucune porte n'est dessinée, car elles ne sont pas décidées.</p>`;
+}
+function ficheApp(id) {
+  const e = INFO[id], F = G.gai.filter(([f, a]) => a === id || INFO[a].cir === id).map(([f]) => f), R = FOUR.filter(f => f.appareil === id && !F.includes(f)), al = e.am?.startsWith("PG-") ? e.am.slice(3) : e.am, av = Object.values(INFO).filter(q => q.am === id || q.am === "PG-" + id || (q.k === "tl" && q.cir === id));
+  return `<button id="retourG" type="button" class="ret">Toute la GTL</button><p class="lieu">${e.lieu}</p><h2>${e.nom}</h2>${e.opt ? `<p><strong>En option, pas encore posé.</strong></p>` : ""}${e.usage ? `<p>${e.usage}</p>` : ""}` + liste([["Type", e.type], ["Appareil", e.app], ["Calibre", e.cal && e.cal + " A"], ["Référence", e.ref], ["Section", e.sec], ["Conducteur", e.cond], ["Alimente", e.pts?.join("<br>")], ...(e.infos || [])]) + (e.note ? `<p class="mut">${e.note}</p>` : "")
+    + (al && INFO[al] ? `<h3>Alimenté par</h3><div class="app">${btA(INFO[al])}</div>` : "") + (av.length ? `<h3>Alimente</h3><div class="app">${[...new Map(av.map(q => [q.id, q])).values()].map(q => btA(q)).join("")}</div>` : "") + (F.length + R.length ? `<h3>Gaines dans la maison</h3><div class="four">${[...F, ...R].map(f => btF(f, `${f.rep}, Ø ${f.d}`)).join("")}</div>` : "");
+}
 function fiche(garde) {
-  const f = $("#fiche"); if (E.four) { f.innerHTML = ficheFour(E.four); f.scrollTop = 0; return; }
+  const f = $("#fiche"); if (E.app || E.vueG) { f.innerHTML = E.app ? ficheApp(E.app) : ficheGTL(); f.scrollTop = 0; return; } if (E.four) { f.innerHTML = ficheFour(E.four); f.scrollTop = 0; return; }
   if (!E.mur) {
     const tot = Object.values(debit).reduce((s, d) => s + d.plaques, 0);
     const mu = n => { const P = {}; for (const w of [...PANS, ...PLAFONDS]) if (w.niv === n) (P[w.piece] ||= []).push(w); return Object.entries(P).map(([p, l]) => `<details><summary>${p}<span>${l.length}</span></summary>${l.map(w => `<button data-mur="${w.id}"><b>${w.id}</b>${w.nom}</button>`).join("")}</details>`).join(""); };
@@ -272,7 +300,7 @@ function fiche(garde) {
   f.innerHTML = h; if (!garde) f.scrollTop = 0;
 }
 const parNum = n => pieces.find(p => p.num === n);
-function choisirPlaque(p) { E.mur = p.pan; E.piece = p; E.four = null; maj(); fiche(); document.body.classList.add("ouvert"); }
+function choisirPlaque(p) { E.app = null; E.mur = p.pan; E.piece = p; E.four = null; maj(); fiche(); document.body.classList.add("ouvert"); }
 $("#fiche").addEventListener("click", e => { const g = e.target.closest(".pl"); if (g) choisirPlaque(parNum(g.dataset.n)); });
 $("#fiche").addEventListener("keydown", e => { const g = e.target.closest?.(".pl"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); const n = g.dataset.n; choisirPlaque(parNum(n)); $(`.pl[data-n="${n}"]`)?.focus(); } });
 
@@ -287,6 +315,8 @@ addEventListener("pointerup", e => {
   const act = pieces.filter(p => p.o.visible && groupes[p.pan].visible && etages[MUR[p.pan].niv].visible).map(p => p.m), t = ray.intersectObjects([...act, ...sols.filter(s => s.parent.visible)], false).find(dansCoupe);
   // Une gaine est fine : on cherche aussi un peu autour du point touché
   const fo = DEDANS.filter(m => m.visible && m.userData.f && m.parent.visible); let tf = null; if (fo.length) for (const [dx, dy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [8, 0], [-8, 0], [0, 8], [0, -8]]) { ray.setFromCamera(new THREE.Vector2(souris.x + dx * 2 / r.width, souris.y + dy * 2 / r.height), cam); tf = ray.intersectObjects(fo, false).find(dansCoupe); if (tf) break; }
+  // Appareil de la GTL : le volume touché le plus proche
+  if (G.g.visible && groupes.GT.visible && etages[0].visible) { ray.setFromCamera(souris, cam); const q = ray.intersectObjects(G.zones.filter(z => !z.userData.ouvert || !E.capots), false).find(dansCoupe); if (q && (!t || q.distance < t.distance + .02) && (!tf || q.distance < tf.distance + .05)) { E.vueG ? choisirApp(q.object.userData.g) : allerGTL("Toute la GTL", q.distance < 2.5 ? q.object.userData.g : null); return; } }
   if (tf && (E.couche === "trans" || !t || tf.distance < t.distance + .03)) { choisirFour(tf.object.userData.f); return; }
   ray.setFromCamera(souris, cam); const tl = ray.intersectObjects(DEDANS.filter(m => m.visible && m.userData.k === "lai" && m.parent.visible && (!m.parent.userData.w || m.parent.visible)), false).find(dansCoupe);
   if (tl && (!t || tl.distance < t.distance) && E.couche !== "trans") { const o = tl.object.userData.o, i = o.axe === "x" ? 2 : 0, u = o.axe === "x" ? tl.point.x : tl.point.z, c = (i === 2 ? cam.position.z : cam.position.x) < (o.c0 + o.c1) / 2 ? o.A : o.B, l = (c.length ? c : o.pans).map(q => PAN[q]), w = l.find(q => u >= q.a0 - .06 && u <= q.a1 + .06) || l[0]; choisirMur(w.id); return; }
@@ -313,5 +343,5 @@ function boucle(t) {
   if (sale) { sale = false; faces(); rendu.render(scene, cam); }
   requestAnimationFrame(boucle);
 }
-window.__calepinage = { FOUR, choisirFour, E, pieces, debit, aller, orbite, choisirPlaque, choisirMur, parNum, pos };
+window.__calepinage = { G, cam, orb, allerGTL, choisirApp, FOUR, choisirFour, E, pieces, debit, aller, orbite, choisirPlaque, choisirMur, parNum, pos };
 fond(); taille(); fiche(); orbite(); boutons(); requestAnimationFrame(boucle);

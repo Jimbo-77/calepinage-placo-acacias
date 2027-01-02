@@ -117,7 +117,7 @@ export function fourrures() {
 
 // ---------- Gaines électriques
 // Points et circuits : plan électrique. Trajets, hauteurs et colonne montante : proposition de tracé.
-const HP = .3, HPT = 1.15, PLEN = 2.972, GTL = { y: 3.62, x0: .19, x1: .61, z: 2.1 };
+const HP = .3, HPT = 1.15, PLEN = 2.972, GTL = { y: 3.77, x0: .2, x1: .6, z: 2.78, pied: 2.52 }; // haut du cornet et pied des gaines, dans la goulotte
 const HAUT = p => p.nom.startsWith("Prises du plan") ? HPT : p.nom.startsWith("Volet") ? 2.75 : p.nom.includes("escalier") ? 2.3 : p.nom === "Sèche-linge" ? 1.2 : p.nom.startsWith("Éclairage sous") ? 1.45 : p.nom.startsWith("Pompe à chaleur, unité int") ? 1.2 : p.nom.startsWith("Télécommande") ? 1.3 : HP;
 const FORCE = { "Lave-linge": ["KF", 4.0], "Sèche-linge": ["KF", 4.3], "Nourrice et adoucisseur": ["KH", 4.97], "Éclairage sous meubles hauts": ["CB", 9.1], "Volet roulant du séjour, côté rue": ["FS", 1.19] };
 FORCE["Éclairage de l'escalier (RDC)"] = ["EG", 6.01]; // pas de plafond au-dessus de l'escalier
@@ -156,11 +156,14 @@ export function fourreaux() {
   const cibl = f => f.dehors ? PAN[f.dehors[0]].at : f.n ? 0 : f.pts[0].y, cx = f => f.n ? 2.3 : f.pts[0].x || 11.6;
   const nord = L.filter(f => f.n || (cibl(f) < 3.6 && cx(f) < 8)).sort((a, b) => cx(a) - cx(b)), sud = L.filter(f => !nord.includes(f)).sort((a, b) => cx(b) - cx(a)), T = [...nord, ...sud];
   const montee = L.filter(f => f.n); let iM = 0;
-  T.forEach((f, i) => { f.i = i; f.voie = r3(3.85 + .62 * i / (T.length - 1)); f.zp = f.d > 30 ? PLEN : PLEN + (i % 2 ? .011 : -.011); f.xg = r3(GTL.x0 + (GTL.x1 - GTL.x0) * ((i * 7) % T.length) / (T.length - 1)); });
+  T.forEach((f, i) => { f.i = i; f.voie = r3(3.85 + .62 * i / (T.length - 1)); f.zp = f.d > 30 ? PLEN : PLEN + (i % 2 ? .011 : -.011); });
+  // Dans la goulotte : courant fort au milieu, courants faibles à droite, sur 3 rangs
+  const couloir = (F, a, b, A, B) => F.forEach((f, i) => { const k = (i * 7) % F.length / Math.max(1, F.length - 1); f.xg = r3(A + (B - A) * k); f.pied = [r3(a + (b - a) * k), r3(3.735 + .017 * (i % 3)), GTL.pied]; });
+  const fort = T.filter(f => f.fam === "cou" || f.rep === "PV" || (f.rep === "Chalet" && f.d === 40)), faible = T.filter(f => !fort.includes(f)); couloir(fort, .296, .458, GTL.x0 + .03, .5); couloir(faible, .487, .555, .515, GTL.x1);
   for (const f of T) {
     const S = f.segs = []; let cur; // segment : { n, loc, a: [x, y, z], b: [x, y, z] }
     const va = (q, loc, n = cur.n) => { if (Math.hypot(...q.map((v, i) => v - cur.p[i])) > .004) S.push({ n, loc, a: cur.p, b: q }); cur = { n, p: q }; };
-    cur = { n: 0, p: [f.xg, GTL.y, GTL.z] }; va([f.xg, GTL.y, f.zp], "GT"); va([f.xg, f.voie, f.zp], "plaf");
+    cur = { n: 0, p: f.pied }; va([f.xg, GTL.y, GTL.z], "gtl"); va([f.xg, GTL.y, f.zp], "plaf"); va([f.xg, f.voie, f.zp], "plaf");
     let z = f.zp, direct = true;
     if (f.n) { // colonne montante dans la cloison chambre / salle d'eau
       const o = OUV.HA, xm = place("e1", 1.75 + 1.05 * iM++ / montee.length, o); va([xm, f.voie, z], "plaf"); va([xm, o.axeF, z], "plaf"); va([xm, o.axeF, 3.02], "plaf"); cur = { n: 1, p: [xm, o.axeF, -.28] }; va([xm, o.axeF, z], "e1"); f.colonne = 1;
@@ -208,12 +211,12 @@ export function fourreaux() {
     function remonte() { if (murP && !murP.ilot && !murP.mac) { const o = murP, a = place(o.id, aP, o), P = v => o.axe === "x" ? [a, o.axeF, v] : [o.axeF, a, v]; va(P(zP), o.id); va(P(z), o.id); } else if (murP?.mac) { const a = place("mac" + cur.n, aP, null); va([a, 5.25, zP], "mac"); va([a, 5.25, z], "mac"); } murP = null; }
     f.long = S.reduce((s, q) => s + Math.hypot(...q.a.map((v, i) => v - q.b[i])), 0) + (f.colonne ? .3 : 0);
   }
-  const tc = T.find(f => f.nom === "Télécommande de la VMC"); tc.segs = tc.segs.filter(s => s.loc === "c5"); tc.long = null;
+  const tc = T.find(f => f.nom === "Télécommande de la VMC"); tc.segs = tc.segs.filter(s => s.loc === "c5"); tc.long = null; delete tc.pied;
   // Gaines de la batterie et arrivée de la fibre : par le bas de la GTL et par la façade
   const ajt = (nom, rep, d, cable, fam, pts, loc, piece, note) => T.push({ nom, rep, d, cable, fam, n: 0, note, pts: [], dessert: [{ nom, piece, n: 0 }], segs: pts.slice(1).map((b, i) => ({ n: 0, loc: loc[i] || "sol", a: pts[i], b })), long: pts.slice(1).reduce((s, b, i) => s + Math.hypot(...b.map((v, j) => v - pts[i][j])), 0) });
-  ajt("Batterie en cave, puissance, en attente", "Batterie", 50, "Gaine ICTA Ø 50 vide, avec tire-fil", "att", [[.3, 3.62, .3], [.3, 3.62, .03], [.3, 4.0, .03], [5.4, 4.0, .03]], ["GT"], "WC");
-  ajt("Batterie en cave, communication, en attente", "Batterie", 25, "Gaine ICTA Ø 25 vide, avec tire-fil", "att", [[.4, 3.62, .3], [.4, 3.62, .02], [.4, 4.1, .02], [5.4, 4.1, .02]], ["GT"], "WC");
-  ajt("Arrivée de la fibre opérateur", "Fibre", 25, "Gaine ICTA Ø 25 avec tire-fil", "att", [[.3, 3.58, .5], [.1415, 3.9, .5], [-.42, 3.9, .5]], ["GT", "mac"], "Entrée", "Point d'entrée en façade à fixer avec l'opérateur.");
+  ajt("Batterie en cave, puissance, en attente", "Batterie", 50, "Gaine ICTA Ø 50 vide, avec tire-fil", "att", [[.43, 3.75, .1], [.43, 3.75, .03], [.43, 4.0, .03], [5.4, 4.0, .03]], ["gtl"], "WC");
+  ajt("Batterie en cave, communication, en attente", "Batterie", 25, "Gaine ICTA Ø 25 vide, avec tire-fil", "att", [[.52, 3.75, .1], [.52, 3.75, .02], [.52, 4.1, .02], [5.4, 4.1, .02]], ["gtl"], "WC");
+  ajt("Arrivée de la fibre opérateur", "Fibre", 25, "Gaine ICTA Ø 25 avec tire-fil", "att", [[.5, 3.75, .612], [.1415, 3.75, .612], [-.42, 3.75, .612]], ["gtl", "mac"], "Entrée", "Point d'entrée en façade à fixer avec l'opérateur.");
   T.forEach(f => { f.segs = f.segs.flatMap(parZone); }); T.push(...gainesAir(PLAFONDS, parZone)); T.forEach((f, i) => { f.id = i; }); return T;
 }
 // Partage les parcours du plafond entre les pièces : chaque plafond s'ouvre séparément
