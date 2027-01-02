@@ -1,4 +1,4 @@
-// Ce qu'il y a derrière les plaques : couches des parois, ossature, isolant, film et fourreaux. Unités : mètres.
+// Ce qu'il y a derrière les plaques : couches des parois, ossature, isolant, film et gaines. Unités : mètres.
 import { PANS, PLAFONDS, TYPES, PLAQUE } from "./donnees.js";
 import { morceaux } from "./calepinage.js";
 import { POINTS } from "./points.js";
@@ -53,7 +53,7 @@ export function coupe(w) {
   const av = [...w.couches].reverse().map(pq), s = SYS(w), total = NOM[s]; let c;
   if (OUV[w.id].cloison || w.id === "KF") { const f = w.id === "KF" ? PAN.CE : faceOpposee(w); c = [...av, { k: "lai", nom: s === "gal" ? "Montants M48, châssis coulissant et laine 45 mm autour" : "Montants M48 et laine 45 mm", mm: 48 }, ...(f ? f.couches.map(pq) : [])]; }
   else if (s === "mit") c = [...av, { k: "lai", nom: "Montants M70 et laine 70 mm", mm: 70 }, { k: "vid", nom: "Vide, aucun contact avec le mur", mm: 10 }, { k: "mur", nom: "Mur mitoyen" }];
-  else if (s === "fac") c = [...av, { k: "vid", nom: "Fourrures : passage des fourreaux", mm: 17.5 }, { k: "film", nom: "Film hygrovariable Vario Xtra", mm: 0 }, { k: "lai", nom: "Laine GR32, R = 3,75", mm: 120 }, { k: "mur", nom: "Mur de façade" }];
+  else if (s === "fac") c = [...av, { k: "vid", nom: "Fourrures : passage des gaines électriques", mm: 17.5 }, { k: "film", nom: "Film hygrovariable Vario Xtra", mm: 0 }, { k: "lai", nom: "Laine GR32, R = 3,75", mm: 120 }, { k: "mur", nom: "Mur de façade" }];
   else if (s === "hab") c = [...av, { k: "lai", nom: "Fourrures et laine 45 mm", mm: 47.5 }, { k: "mur", nom: w.id === "DG" ? "Cloison" : "Mur" }];
   else if (s === "vmc") c = [...av, { k: "lai", nom: "Gaines de VMC calées dans la laine", mm: 175 }, { k: "mur", nom: "Pignon" }];
   else if (s === "vmcs") c = [...av, { k: "lai", nom: "Laine, sans contact avec les gaines", mm: 30 }];
@@ -97,7 +97,7 @@ export function volumes(pieces) {
     if ((o.sys === "fac" || o.sys === "hab") && o.id !== "KF") for (const z of o.z0 ? [2.8] : [1.3, 2.6, ...(o.sys === "fac" && o.pan.couches.includes("hab") ? [1.95] : [])]) for (const m of morceaux([o.a0, z - .0235, o.a1, z + .0235], [[o.a0, o.z0, o.a1, o.z1]], tr)) lignes.push([m.bb[0], z - .0235, m.bb[2], z + .0235]);
     const plein = morceaux([o.a0, o.z0, o.a1, o.z1], [[o.a0, o.z0, o.a1, o.z1]], tr).flatMap(m => m.cel);
     const G = ANGLES[o.id], etire = (i, j) => G ? morceaux([G[i], o.z0, G[j], o.z1], [[G[i], o.z0, G[j], o.z1]], tr).flatMap(m => m.cel) : plein;
-    // Axe des fourreaux dans l'épaisseur
+    // Axe des gaines dans l'épaisseur
     const axe = o.sys === "fac" ? av + dir * .0095 : (os[0] + os[1]) / 2;
     Object.assign(o, { i0, i1, os, montants: M, axeF: axe });
     V.push({ o, os, lignes, fond: dir > 0 ? [o.c1 - .018, o.c1] : [o.c0, o.c0 + .018], mont: double ? [] : mont, rails: double ? [] : rails, la: double ? null : la, plein, pleinLa: etire(0, 1), pleinFilm: etire(2, 3), film: o.sys === "fac" ? av + dir * .0178 : null });
@@ -113,7 +113,7 @@ export function fourrures() {
   });
 }
 
-// ---------- Fourreaux
+// ---------- Gaines électriques
 // Points et circuits : plan électrique. Trajets, hauteurs et colonne montante : proposition de tracé.
 const HP = .3, HPT = 1.15, PLEN = 2.972, GTL = { y: 3.62, x0: .19, x1: .61, z: 2.1 };
 const HAUT = p => p.nom.startsWith("Prises du plan") ? HPT : p.nom.startsWith("Volet") ? 2.75 : p.nom.includes("escalier") ? 2.3 : p.nom === "Sèche-linge" ? 1.2 : p.nom.startsWith("Éclairage sous") ? 1.45 : p.nom.startsWith("Pompe à chaleur, unité int") ? 1.2 : p.nom.startsWith("Télécommande") ? 1.3 : HP;
@@ -136,7 +136,7 @@ function gaine(p) {
 }
 export function fourreaux() {
   const L = [], parCle = {};
-  for (const p of POINTS) { // un fourreau par départ : mêmes circuit et télérupteur, chaînés
+  for (const p of POINTS) { // une gaine par départ : mêmes circuit et télérupteur, chaînés
     const k = p.t === "net" || DEHORS[p.nom] || p.nom.startsWith("Éclairage sous") || p.nom.startsWith("Suspension") ? "u" + L.length : [p.c, p.tl || "", p.t === "lum", ILOT(p), p.n].join("|");
     let f = parCle[k]; if (!f) { f = parCle[k] = { pts: [], n: p.n }; L.push(f); } f.pts.push(p);
   }

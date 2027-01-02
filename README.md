@@ -1,6 +1,6 @@
 # Calepinage placo
 
-Maquette 3D de la maison avec le calepinage des plaques de plâtre (type, dimensions, découpe) et ce qu'il y a derrière : ossature, isolant, film et fourreaux. L'épaisseur de chaque mur est affichée, avec sa coupe.
+Maquette 3D de la maison avec le calepinage des plaques de plâtre (type, dimensions, découpe) et ce qu'il y a derrière : ossature, isolant, film et gaines. L'épaisseur de chaque mur est affichée, avec sa coupe.
 
 ## Voir la page
 
@@ -10,7 +10,7 @@ Ouvrir `index.html` dans un navigateur, ou activer GitHub Pages sur la branche `
 
 - `src/donnees.js` : murs, plafonds, ouvertures, hauteurs (`H` pour la maison, `H_EXT` pour l'extension) et types de plaque.
 - `src/calepinage.js` : position des joints, découpes et répartition dans des plaques de 3,00 × 1,20 m.
-- `src/derriere.js` : couches et épaisseur des murs, ossature, trajet des fourreaux.
+- `src/derriere.js` : couches et épaisseur des murs, ossature, trajet des gaines électriques.
 - `src/vmc.js` : caisson de VMC, gaines d'air et bouches.
 - `src/points.js` : points électriques repris de `plan.html`, dans le dépôt `tableau-electrique-acacias`. Toute modification de ce plan est à reporter ici.
 - `src/app.js` et `src/page.html` : vue 3D et interface.
@@ -33,7 +33,7 @@ npm run build
 
 ## Limites
 
-Le trajet et la hauteur des fourreaux sont une proposition, pas un plan d'exécution. Les gaines de VMC suivent le tracé retenu (pignon et coffre du palier), à valider avec l'architecte. L'eau et le chauffage ne sont pas dessinés.
+Le trajet et la hauteur des gaines électriques sont une proposition, pas un plan d'exécution. Les gaines de VMC suivent le tracé retenu (pignon et coffre du palier), à valider avec l'architecte. L'eau et le chauffage ne sont pas dessinés.
 
 Cotes relevées sur les plans : rez-de-chaussée indice C, étage indice B (mesuré sur image). Plusieurs hauteurs de fenêtres, la retombée du linteau et la hauteur de l'extension sont supposées. Mesurer sur place avant de découper.
 
