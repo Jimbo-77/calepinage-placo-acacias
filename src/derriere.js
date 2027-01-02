@@ -31,6 +31,8 @@ const CLOISONS = [
 // Laine et film des façades : prolongés jusqu'au mur voisin dans les angles [laine début, laine fin, film début, film fin]
 const ANGLES = { FS: [0, 3.53, 0, 3.53], HF: [0, 3.10, 0, 3.10], BF: [0, 3.10, 0, 3.10], DF: [3.10, 5.27, 3.10, 5.27], CA: [8.46, 11.77, 8.46, 11.638], CB: [8.46, 11.77, 8.46, 11.638], CC: [.292, 2.73, .292, 2.73], CD: [2.73, 5.148, 2.73, 5.148] };
 const SYS = w => w.id === "VA" ? "vmc" : w.sys.startsWith("Coffre de la VMC") ? "vmcs" : w.id === "GT" ? "gtl" : w.sys.startsWith("Contre") ? "mit" : w.sys.startsWith("Doublage") ? "fac" : w.sys.startsWith("Coffre") ? "cof" : w.sys.startsWith("Habillage") ? "hab" : w.sys.includes("galandage") ? "gal" : w.sys.startsWith("Cloison 98") ? "tv" : "c72";
+// Cloisons sans laine : paroi de douche et retour du WC, même pièce des deux côtés. Les habillages n'en ont pas non plus.
+const SANS_LAINE = new Set(["e7", "e8"]);
 const EP = { mit: .105, fac: .15, hab: .06, gtl: .0605, cof: .06, c72: .0725, vmc: .2, vmcs: .055 };
 const dansCloison = new Set(CLOISONS.flatMap(c => [...c.A, ...c.B]));
 export const OUVRAGES = [...CLOISONS, ...PANS.filter(w => !dansCloison.has(w.id)).map(w => {
@@ -51,10 +53,10 @@ function faceOpposee(w) { const o = OUV[w.id], F = (o.A.includes(w.id) ? o.B : o
 export function coupe(w) {
   if (w.r) return { total: null, couches: [] };
   const av = [...w.couches].reverse().map(pq), s = SYS(w), total = NOM[s]; let c;
-  if (OUV[w.id].cloison || w.id === "KF") { const f = w.id === "KF" ? PAN.CE : faceOpposee(w); c = [...av, { k: "lai", nom: s === "gal" ? "Montants M48, châssis coulissant et laine 45 mm autour" : "Montants M48 et laine 45 mm", mm: 48 }, ...(f ? f.couches.map(pq) : [])]; }
+  if (OUV[w.id].cloison || w.id === "KF") { const f = w.id === "KF" ? PAN.CE : faceOpposee(w); c = [...av, SANS_LAINE.has(OUV[w.id].id) ? { k: "vid", nom: "Montants M48, sans laine", mm: 48 } : { k: "lai", nom: s === "gal" ? "Montants M48, châssis coulissant et laine 45 mm autour" : "Montants M48 et laine 45 mm", mm: 48 }, ...(f ? f.couches.map(pq) : [])]; }
   else if (s === "mit") c = [...av, { k: "lai", nom: "Montants M70 et laine 70 mm", mm: 70 }, { k: "vid", nom: "Vide, aucun contact avec le mur", mm: 10 }, { k: "mur", nom: "Mur mitoyen" }];
   else if (s === "fac") c = [...av, { k: "vid", nom: "Fourrures : passage des gaines électriques", mm: 17.5 }, { k: "film", nom: "Film hygrovariable Vario Xtra", mm: 0 }, { k: "lai", nom: "Laine GR32, R = 3,75", mm: 120 }, { k: "mur", nom: "Mur de façade" }];
-  else if (s === "hab") c = [...av, { k: "lai", nom: "Fourrures et laine 45 mm", mm: 47.5 }, { k: "mur", nom: w.id === "DG" ? "Cloison" : "Mur" }];
+  else if (s === "hab") c = [...av, { k: "vid", nom: "Fourrures et vide, sans laine", mm: 47.5 }, { k: "mur", nom: w.id === "DG" ? "Cloison" : "Mur" }];
   else if (s === "vmc") c = [...av, { k: "lai", nom: "Gaines de VMC calées dans la laine", mm: 175 }, { k: "mur", nom: "Pignon" }];
   else if (s === "vmcs") c = [...av, { k: "lai", nom: "Laine, sans contact avec les gaines", mm: 30 }];
   else if (s === "gtl") c = [...av, { k: "vid", nom: "Montants M48 rapprochés", mm: 48 }];
@@ -76,7 +78,7 @@ export function volumes(pieces) {
     const av = n > 0 ? i1 : i0, dir = n > 0 ? -1 : 1; // nu arrière de la plaque et sens vers l'arrière
     const prof = { fac: [0, .0175], hab: [0, .0175], mit: [0, .07], gtl: [0, .048], cof: [0, .047], c72: [0, .048], vmc: [0, .0175], vmcs: [0, .0175] }[o.sys];
     const os = o.cloison ? [i0, i1] : [av + dir * prof[0], av + dir * prof[1]].sort((a, b) => a - b);
-    const la = o.cloison ? [i0, i1] : o.sys === "fac" ? [av + dir * .018, av + dir * .138] : o.sys === "hab" ? [av + dir * .0175, av + dir * .0475] : o.sys === "mit" ? [av, av + dir * .07] : o.sys === "vmc" ? [av + dir * .0175, av + dir * .17] : null;
+    const la = SANS_LAINE.has(o.id) ? null : o.cloison ? [i0, i1] : o.sys === "fac" ? [av + dir * .018, av + dir * .138]  : o.sys === "mit" ? [av, av + dir * .07] : o.sys === "vmc" ? [av + dir * .0175, av + dir * .17] : null;
     if (la) la.sort((a, b) => a - b);
     const J = new Set(); for (const p of pieces) if (o.pans.includes(p.pan) && !p.tab) for (const u of [p.bb[0], p.bb[2]]) if (u > o.a0 + .05 && u < o.a1 - .05) { if (o.pans.some(i => Math.abs(PAN[i].a0 - u) < .002 || Math.abs(PAN[i].a1 - u) < .002) && (u < o.a0 + .12 || u > o.a1 - .12)) continue; J.add(r3(u)); }
     const pas = entraxe(o), joints = [...J].sort((a, b) => a - b), base = joints[0] ?? o.a0, M = [o.a0 + .025, o.a1 - .025];

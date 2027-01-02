@@ -18,7 +18,7 @@ const W = (id, nom, piece, niv, axe, at, a0, a1, n, couches, o = {}) =>
   ({ id, nom, piece, niv, axe, at, a0, a1, n, couches, trous: o.t || [], z0: o.z0 || 0, z1: o.z1 || (o.ext ? H_EXT : H), g: o.g, sys: o.s, fac: o.fac, hypo: o.hypo, forcer: o.j });
 
 const TV = "Cloison 98/48, montants tous les 40 cm", C72 = "Cloison 72/48, montants doubles tous les 40 cm", GAL = "Cloison 98/48, châssis à galandage",
-  MIT = "Contre-cloison M70 désolidarisée du mur", FAC = "Doublage Optima, laine 120 mm et film hygrovariable", HAB = "Habillage de 6 cm, laine 45 mm", COF = "Coffre de la VMC, deux plaques phoniques et laine autour des gaines";
+  MIT = "Contre-cloison M70 désolidarisée du mur", FAC = "Doublage Optima, laine 120 mm et film hygrovariable", HAB = "Habillage de 6 cm, sans laine", COF = "Coffre de la VMC, deux plaques phoniques et laine autour des gaines";
 const dS = porte(3.70, 4.53), dC = porte(6.97, 7.71), dW = porte(3.58, 4.31), dCh = porte(3.10, 3.93), dB = porte(6.98, 7.80), dSe = porte(4.05, 4.85);
 
 // Façades : doublage posé avant les cloisons, sans interruption derrière elles ni derrière le caisson de la GTL.
