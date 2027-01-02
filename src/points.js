@@ -18,7 +18,7 @@ export const POINTS = [
   {"n":0,"t":"net","x":2.28,"y":3.31,"nom":"Prise TV et DAB+","piece":"Séjour","c":"TV","lab":null,"sec":null},
   {"n":0,"t":"lum","x":1.85,"y":4.39,"nom":"Éclairage de l'entrée","piece":"Entrée","c":"E1","lab":"E1","tl":"TL4","sec":"1,5 mm²"},
   {"n":0,"t":"pc","x":2.89,"y":5.16,"nom":"Prise de l'entrée","piece":"Entrée","c":"P2","lab":"P2","sec":"1,5 mm²"},
-  {"n":0,"t":"lum","x":4.14,"y":4.65,"nom":"Éclairage du dégagement","piece":"Dégagement et escalier","c":"E1","lab":"E1","tl":"TL4","sec":"1,5 mm²"},
+  {"n":0,"t":"lum","x":3.85,"y":4.65,"nom":"Éclairage du dégagement","piece":"Dégagement et escalier","c":"E1","lab":"E1","tl":"TL4","sec":"1,5 mm²"},
   {"n":0,"t":"lum","x":6.01,"y":4.91,"nom":"Éclairage de l'escalier (RDC)","piece":"Dégagement et escalier","c":"E1","lab":"E1","tl":"TL6","sec":"1,5 mm²"},
   {"n":0,"t":"lum","x":5.48,"y":3.66,"nom":"Éclairage du WC","piece":"WC","c":"E2","lab":"E2","tl":"TL7","sec":"1,5 mm²"},
   {"n":0,"t":"pc","x":6.15,"y":4.47,"nom":"Prise du WC","piece":"WC","c":"P2","lab":"P2","sec":"1,5 mm²"},

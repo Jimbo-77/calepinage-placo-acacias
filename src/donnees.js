@@ -2,11 +2,12 @@
 // x : de la façade rue (0) vers le jardin. y : du mur mitoyen (0) vers le pignon. z : hauteur depuis le sol du niveau.
 // Sources : plans Reynaud Brunet, indice C (rez-de-chaussée) et indice B (étage).
 export const H = 3.0, H_EXT = 3.0, PLAQUE = { l: 1.2, h: 3.0, e: 0.0125 };
-export const FAUX_PLAFOND = 2.92; // niveau supposé du faux plafond
+export const FAUX_PLAFOND = 2.92; // niveau supposé du faux plafond, sans gaine de VMC
+export const BAS = { entree: 2.78, cuisine: 2.78, humide: 2.75, etage: 2.80 }; // plafonds abaissés pour les gaines de VMC
 export const TYPES = {
   std: { nom: "BA13 standard", court: "BA", liste: 115 },
   hyd: { nom: "BA13 hydrofuge", court: "HY", liste: 18 },
-  pho: { nom: "BA13 phonique", court: "PH", liste: 29 },
+  pho: { nom: "BA13 phonique", court: "PH", liste: 30 },
   hab: { nom: "Habito 13", court: "HA", liste: 9 },
 };
 const S = "std", Y = "hyd", P = "pho", A = "hab";
@@ -17,7 +18,7 @@ const W = (id, nom, piece, niv, axe, at, a0, a1, n, couches, o = {}) =>
   ({ id, nom, piece, niv, axe, at, a0, a1, n, couches, trous: o.t || [], z0: o.z0 || 0, z1: o.z1 || (o.ext ? H_EXT : H), g: o.g, sys: o.s, fac: o.fac, hypo: o.hypo, forcer: o.j });
 
 const TV = "Cloison 98/48, montants tous les 40 cm", C72 = "Cloison 72/48, montants doubles tous les 40 cm", GAL = "Cloison 98/48, châssis à galandage",
-  MIT = "Contre-cloison M70 désolidarisée du mur", FAC = "Doublage Optima, laine 120 mm et film hygrovariable", HAB = "Habillage de 6 cm, laine 45 mm";
+  MIT = "Contre-cloison M70 désolidarisée du mur", FAC = "Doublage Optima, laine 120 mm et film hygrovariable", HAB = "Habillage de 6 cm, laine 45 mm", COF = "Coffre de la VMC, deux plaques phoniques et laine autour des gaines";
 const dS = porte(3.70, 4.53), dC = porte(6.97, 7.71), dW = porte(3.58, 4.31), dCh = porte(3.10, 3.93), dB = porte(6.98, 7.80), dSe = porte(4.05, 4.85);
 
 // Façades : doublage posé avant les cloisons, sans interruption derrière elles ni derrière le caisson de la GTL.
@@ -99,21 +100,24 @@ export const PANS = [
   W("LN", "Dos de la niche du bureau", "Palier", 1, "x", 3.79, 4.67, 6.31, 1, [S], { s: C72, g: "nich" }),
   W("LR", "Dos de la niche, retour", "Palier", 1, "y", 6.31, 3.10, 3.79, 1, [S], { s: C72 }),
   W("LB2", "Cloison vers bureau", "Palier", 1, "x", 3.10, 6.31, 7.85, 1, [S], { s: C72, g: "bupa", t: [dB] }),
+  W("VA", "Coffre de la VMC, face", "Palier", 1, "x", 5.07, 3.85, 4.35, -1, [P, P], { s: COF, hypo: "Position à valider avec l'architecte avant de percer les planchers" }),
+  W("VB", "Coffre de la VMC, côté salle d'eau", "Palier", 1, "y", 3.85, 5.07, 5.27, -1, [P, P], { s: COF }),
+  W("VC", "Coffre de la VMC, côté escalier", "Palier", 1, "y", 4.35, 5.07, 5.27, 1, [P, P], { s: COF }),
   W("LF", "Façade jardin", "Palier", 1, "y", 7.85, 3.10, 5.27, -1, [S], { s: FAC, fac: 1, t: [fen(4.03, 4.82, .95, 2.55)] }),
 ];
 // Horizontaux : r = rectangles [x0, y0, x1, y1] de la zone, sauf = zones retirées
 const Z = (id, nom, piece, niv, type, r, o = {}) => ({ id, nom, piece, niv, type, r, sauf: o.sauf || [], z: o.z || FAUX_PLAFOND, sys: o.s || "Fourrures F530 tous les 60 cm", hypo: o.hypo, petit: o.petit });
 export const PLAFONDS = [
   Z("XS", "Plafond", "Séjour", 0, S, [[.15, .105, 7.94, 3.43], [1.29, 3.43, 3.39, 3.69]]),
-  Z("XE", "Plafond", "Entrée", 0, S, [[.15, 3.53, 4.68, 5.27]], { sauf: [[1.19, 3.53, 3.49, 3.79], [.15, 3.53, .65, 3.72]] }),
-  Z("XW", "Plafond", "WC", 0, S, [[4.76, 3.53, 6.25, 4.50]]),
-  Z("XK", "Plafond", "Cellier", 0, S, [[6.32, 3.53, 7.94, 5.27], [7.94, 3.78, 8.39, 4.53]], { sauf: [[6.32, 4.50, 7.06, 5.27]] }),
-  Z("XC", "Plafond", "Cuisine", 0, S, [[8.46, .31, 11.62, 5.13]]),
+  Z("XE", "Plafond", "Entrée", 0, S, [[.15, 3.53, 4.68, 5.27]], { z: BAS.entree, sauf: [[1.19, 3.53, 3.49, 3.79], [.15, 3.53, .65, 3.72]] }),
+  Z("XW", "Plafond", "WC", 0, S, [[4.76, 3.53, 6.25, 4.50]], { z: BAS.humide }),
+  Z("XK", "Plafond", "Cellier", 0, S, [[6.32, 3.53, 7.94, 5.27], [7.94, 3.78, 8.39, 4.53]], { z: BAS.humide, sauf: [[6.32, 4.50, 7.06, 5.27]] }),
+  Z("XC", "Plafond", "Cuisine", 0, S, [[8.46, .31, 11.62, 5.13]], { z: BAS.cuisine, hypo: "Hauteur à revoir quand celle de l'extension sera connue" }),
   Z("XL", "Linteau, sous-face", "Séjour", 0, S, [[7.94, .31, 8.46, 3.19]], { z: 2.6, s: HAB, petit: 1, hypo: "Retombée supposée de 40 cm" }),
   Z("XH", "Plafond", "Chambre", 1, S, [[.15, .105, 4.60, 3.03], [3.00, 3.03, 4.60, 3.71]]),
   Z("XB", "Plafond", "Bureau", 1, S, [[4.67, .105, 7.85, 3.03], [4.67, 3.03, 6.24, 3.71]], { sauf: [[5.81, 3.03, 6.24, 3.10]] }),
-  Z("XP", "Plafond", "Palier", 1, S, [[3.00, 3.79, 7.85, 5.27], [6.31, 3.10, 7.85, 3.79]]),
-  Z("XD", "Plafond", "Salle d'eau", 1, Y, [[.15, 3.10, 2.91, 5.21]], { sauf: [[2.65, 3.93, 2.91, 4.00], [2.84, 3.10, 2.91, 3.93], [1.54, 3.10, 1.61, 4.00]] }),
+  Z("XP", "Plafond", "Palier", 1, S, [[3.00, 3.79, 7.85, 5.27], [6.31, 3.10, 7.85, 3.79]], { z: BAS.etage, sauf: [[3.85, 5.07, 4.35, 5.27]] }),
+  Z("XD", "Plafond", "Salle d'eau", 1, Y, [[.15, 3.10, 2.91, 5.21]], { z: BAS.etage, sauf: [[2.65, 3.93, 2.91, 4.00], [2.84, 3.10, 2.91, 3.93], [1.54, 3.10, 1.61, 4.00]] }),
   Z("XV", "Coffre du WC, dessus", "Salle d'eau", 1, Y, [[2.65, 3.10, 2.84, 3.93]], { z: 1.2, petit: 1, s: "Coffre du bâti-support", hypo: "Hauteur supposée de 1,20 m" }),
 ];
 export const TABLEAU = 0.20; // profondeur supposée des tableaux de fenêtres

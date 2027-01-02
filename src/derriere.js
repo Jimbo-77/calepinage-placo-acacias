@@ -2,6 +2,7 @@
 import { PANS, PLAFONDS, TYPES, PLAQUE } from "./donnees.js";
 import { morceaux } from "./calepinage.js";
 import { POINTS } from "./points.js";
+import { gainesAir } from "./vmc.js";
 
 const PL = PLAQUE.e, r3 = v => Math.round(v * 1000) / 1000;
 export const PAN = Object.fromEntries(PANS.map(p => [p.id, p]));
@@ -29,8 +30,8 @@ const CLOISONS = [
 // Doublages et habillages : une seule face, le reste de l'épaisseur est derrière elle
 // Laine et film des façades : prolongés jusqu'au mur voisin dans les angles [laine début, laine fin, film début, film fin]
 const ANGLES = { FS: [0, 3.53, 0, 3.53], HF: [0, 3.10, 0, 3.10], BF: [0, 3.10, 0, 3.10], DF: [3.10, 5.27, 3.10, 5.27], CA: [8.46, 11.77, 8.46, 11.638], CB: [8.46, 11.77, 8.46, 11.638], CC: [.292, 2.73, .292, 2.73], CD: [2.73, 5.148, 2.73, 5.148] };
-const SYS = w => w.id === "GT" ? "gtl" : w.sys.startsWith("Contre") ? "mit" : w.sys.startsWith("Doublage") ? "fac" : w.sys.startsWith("Coffre") ? "cof" : w.sys.startsWith("Habillage") ? "hab" : w.sys.includes("galandage") ? "gal" : w.sys.startsWith("Cloison 98") ? "tv" : "c72";
-const EP = { mit: .105, fac: .15, hab: .06, gtl: .0605, cof: .06, c72: .0725 };
+const SYS = w => w.id === "VA" ? "vmc" : w.sys.startsWith("Coffre de la VMC") ? "vmcs" : w.id === "GT" ? "gtl" : w.sys.startsWith("Contre") ? "mit" : w.sys.startsWith("Doublage") ? "fac" : w.sys.startsWith("Coffre") ? "cof" : w.sys.startsWith("Habillage") ? "hab" : w.sys.includes("galandage") ? "gal" : w.sys.startsWith("Cloison 98") ? "tv" : "c72";
+const EP = { mit: .105, fac: .15, hab: .06, gtl: .0605, cof: .06, c72: .0725, vmc: .2, vmcs: .055 };
 const dansCloison = new Set(CLOISONS.flatMap(c => [...c.A, ...c.B]));
 export const OUVRAGES = [...CLOISONS, ...PANS.filter(w => !dansCloison.has(w.id)).map(w => {
   const e = EP[SYS(w)], at2 = w.at - w.n * e;
@@ -44,7 +45,7 @@ for (const o of OUVRAGES) {
 }
 
 // ---------- Couches, de la pièce vers l'arrière
-const NOM = { tv: 98, gal: 98, c72: 72, mit: 105, fac: 150, hab: 60, gtl: 61, cof: 60 };
+const NOM = { tv: 98, gal: 98, c72: 72, mit: 105, fac: 150, hab: 60, gtl: 61, cof: 60, vmc: 200, vmcs: 55 };
 const pq = t => ({ k: t, nom: TYPES[t].nom, mm: 12.5 });
 function faceOpposee(w) { const o = OUV[w.id], F = (o.A.includes(w.id) ? o.B : o.A).map(i => PAN[i]); let b = null, m = 0; for (const f of F) { const r = Math.min(f.a1, w.a1) - Math.max(f.a0, w.a0); if (r > m) { m = r; b = f; } } return b; }
 export function coupe(w) {
@@ -54,13 +55,15 @@ export function coupe(w) {
   else if (s === "mit") c = [...av, { k: "lai", nom: "Montants M70 et laine 70 mm", mm: 70 }, { k: "vid", nom: "Vide, aucun contact avec le mur", mm: 10 }, { k: "mur", nom: "Mur mitoyen" }];
   else if (s === "fac") c = [...av, { k: "vid", nom: "Fourrures : passage des fourreaux", mm: 17.5 }, { k: "film", nom: "Film hygrovariable Vario Xtra", mm: 0 }, { k: "lai", nom: "Laine GR32, R = 3,75", mm: 120 }, { k: "mur", nom: "Mur de façade" }];
   else if (s === "hab") c = [...av, { k: "lai", nom: "Fourrures et laine 45 mm", mm: 47.5 }, { k: "mur", nom: w.id === "DG" ? "Cloison" : "Mur" }];
+  else if (s === "vmc") c = [...av, { k: "lai", nom: "Gaines de VMC calées dans la laine", mm: 175 }, { k: "mur", nom: "Pignon" }];
+  else if (s === "vmcs") c = [...av, { k: "lai", nom: "Laine, sans contact avec les gaines", mm: 30 }];
   else if (s === "gtl") c = [...av, { k: "vid", nom: "Montants M48 rapprochés", mm: 48 }];
   else c = [...av, { k: "vid", nom: "Ossature du bâti-support", mm: 47.5 }];
   return { total, couches: c };
 }
 export const passeDans = f => PLAFONDS.filter(c => f.segs.some(s => s.loc === c.id));
 export const epaisseur = o => NOM[o.sys];
-export const ENTRAXE = { tv: .4, gal: .4, c72: .4, mit: .6, fac: .6, hab: .6, gtl: .25, cof: .4 };
+export const ENTRAXE = { tv: .4, gal: .4, c72: .4, mit: .6, fac: .6, hab: .6, gtl: .25, cof: .4, vmc: .6, vmcs: .6 };
 const entraxe = o => o.sys === "fac" && o.pan.couches.includes("hab") ? .4 : ENTRAXE[o.sys];
 
 // ---------- Ossature : un montant à chaque joint de plaque, le reste à l'entraxe du système
@@ -71,9 +74,9 @@ export function volumes(pieces) {
     let i0, i1; // creux entre les plaques, le long de la normale
     if (o.cloison) { i0 = o.c0 + nbA * PL; i1 = o.c1 - nbB * PL; } else if (n > 0) { i0 = o.c0; i1 = o.c1 - nbB * PL; } else { i0 = o.c0 + nbA * PL; i1 = o.c1; }
     const av = n > 0 ? i1 : i0, dir = n > 0 ? -1 : 1; // nu arrière de la plaque et sens vers l'arrière
-    const prof = { fac: [0, .0175], hab: [0, .0175], mit: [0, .07], gtl: [0, .048], cof: [0, .047], c72: [0, .048] }[o.sys];
+    const prof = { fac: [0, .0175], hab: [0, .0175], mit: [0, .07], gtl: [0, .048], cof: [0, .047], c72: [0, .048], vmc: [0, .0175], vmcs: [0, .0175] }[o.sys];
     const os = o.cloison ? [i0, i1] : [av + dir * prof[0], av + dir * prof[1]].sort((a, b) => a - b);
-    const la = o.cloison ? [i0, i1] : o.sys === "fac" ? [av + dir * .018, av + dir * .138] : o.sys === "hab" ? [av + dir * .0175, av + dir * .0475] : o.sys === "mit" ? [av, av + dir * .07] : null;
+    const la = o.cloison ? [i0, i1] : o.sys === "fac" ? [av + dir * .018, av + dir * .138] : o.sys === "hab" ? [av + dir * .0175, av + dir * .0475] : o.sys === "mit" ? [av, av + dir * .07] : o.sys === "vmc" ? [av + dir * .0175, av + dir * .17] : null;
     if (la) la.sort((a, b) => a - b);
     const J = new Set(); for (const p of pieces) if (o.pans.includes(p.pan) && !p.tab) for (const u of [p.bb[0], p.bb[2]]) if (u > o.a0 + .05 && u < o.a1 - .05) { if (o.pans.some(i => Math.abs(PAN[i].a0 - u) < .002 || Math.abs(PAN[i].a1 - u) < .002) && (u < o.a0 + .12 || u > o.a1 - .12)) continue; J.add(r3(u)); }
     const pas = entraxe(o), joints = [...J].sort((a, b) => a - b), base = joints[0] ?? o.a0, M = [o.a0 + .025, o.a1 - .025];
@@ -81,8 +84,8 @@ export function volumes(pieces) {
     for (const j of joints) if (M.every(m => Math.abs(m - j) > .03)) M.push(j);
     for (let u = base - Math.floor((base - o.a0) / pas) * pas; u < o.a1; u += pas) if (M.every(m => Math.abs(m - u) > .1)) M.push(r3(u));
     M.sort((a, b) => a - b);
-    const larg = o.sys === "fac" || o.sys === "hab" ? .047 : .036, dbl = o.sys === "c72" || o.sys === "mit" || o.id === "c3";
-    const mont = [], double = o.id === "KF"; // fond de niche : même ossature que le mur de la cuisine
+    const larg = o.sys === "fac" || o.sys === "hab" || o.sys === "vmc" ? .047 : .036, dbl = o.sys === "c72" || o.sys === "mit" || o.id === "c3";
+    const mont = [], double = o.id === "KF" || o.sys === "vmcs"; // fond de niche : même ossature que le mur de la cuisine
     for (const m of M) {
       let S = [[o.z0, o.z1]]; for (const t of o.trous) if (m > t.a0 && m < t.a1) S = S.flatMap(([a, b]) => [[a, Math.min(b, t.z0)], [Math.max(a, t.z1), b]]).filter(([a, b]) => b - a > .03);
       for (const [a, b] of S) for (const d of (dbl || (o.cloison && o.trous.some(t => Math.abs(m - t.a0 + .025) < .002 || Math.abs(m - t.a1 - .025) < .002))) && m > o.a0 + .05 && m < o.a1 - .05 ? [-.5, .5] : [0]) { const c = Math.max(o.a0 + larg / 2, Math.min(o.a1 - larg / 2, m + d * (larg + .003))); mont.push([c - larg / 2, a, c + larg / 2, b]); }
@@ -172,7 +175,7 @@ export function fourreaux() {
     while (reste.length) {
       reste.sort((a, b) => Math.hypot(a.x - cur.p[0], a.y - cur.p[1]) - Math.hypot(b.x - cur.p[0], b.y - cur.p[1]) + 20 * (a.n !== b.n ? a.n - b.n : 0)); const p = reste.shift();
       const de = f.dehors || DEHORS[p.nom]; f.dessert.push(p);
-      if (p.t === "lum" && !de && !FORCE[p.nom] || p.nom === "Hotte") { remonte(); plafond(p.x, p.y); va([p.x, p.y, 2.925], "plaf"); p.pos = [p.x, p.y, 2.915]; cur = { n: p.n, p: [p.x, p.y, z] }; murP = null; continue; }
+      if (p.t === "lum" && !de && !FORCE[p.nom] || p.nom === "Hotte") { remonte(); plafond(p.x, p.y); const zc = PLAFONDS.find(c => c.niv === p.n && !c.petit && c.r.some(r => p.x > r[0] && p.x < r[2] && p.y > r[1] && p.y < r[3]))?.z || 2.92; va([p.x, p.y, zc + .005], "plaf"); p.pos = [p.x, p.y, zc - .005]; p.plaf = 1; cur = { n: p.n, p: [p.x, p.y, z] }; murP = null; continue; }
       if (f.mont) { plafond(p.x, p.y); va([p.x, p.y, 3.35], "plaf"); continue; }
       if (ILOT(p)) { // descente dans le mur côté maison, puis au sol jusqu'à l'îlot
         if (!murP) { const o = OUV.CE, a = place("CE", 3.9, o); plafond(o.axeF, a); va([o.axeF, a, .02], "CE"); va([p.x, a, .02], "sol"); } else va([p.x, cur.p[1], .02], "sol");
@@ -182,7 +185,7 @@ export function fourreaux() {
       let w, a, zf = HAUT(p);
       if (de) { w = PAN[de[0]]; a = de[1]; zf = de[3]; } else if (FORCE[p.nom]) { w = PAN[FORCE[p.nom][0]]; a = FORCE[p.nom][1]; }
       else {
-        let b = .33; for (const q of PANS) if (q.niv === p.n && q.z1 > 1.5 && !q.z0) { const u = q.axe === "x" ? p.x : p.y, v = ((q.axe === "x" ? p.y : p.x) - q.at) * q.n; if (u > q.a0 - .02 && u < q.a1 + .02 && v > -.06 && v < b && !q.trous.some(t => u > t.a0 && u < t.a1 && t.z0 < zf && t.z1 > zf)) { b = v; w = q; } }
+        let b = .33; for (const q of PANS) if (q.niv === p.n && q.z1 > 1.5 && !q.z0 && !q.sys.startsWith("Coffre de la VMC")) { const u = q.axe === "x" ? p.x : p.y, v = ((q.axe === "x" ? p.y : p.x) - q.at) * q.n; if (u > q.a0 - .02 && u < q.a1 + .02 && v > -.06 && v < b && !q.trous.some(t => u > t.a0 && u < t.a1 && t.z0 < zf && t.z1 > zf)) { b = v; w = q; } }
         if (w?.id === "DI" || w?.id === "DG") w = null; a = w ? (w.axe === "x" ? p.x : p.y) : p.x;
         if (/TV|LC du meuble|RJ45 du séjour/.test(p.nom) && p.n === 0) w = PAN.TV;
       }
@@ -209,7 +212,7 @@ export function fourreaux() {
   ajt("Batterie en cave, puissance, en attente", "Batterie", 50, "Gaine ICTA Ø 50 vide, avec tire-fil", "att", [[.3, 3.62, .3], [.3, 3.62, .03], [.3, 4.0, .03], [5.4, 4.0, .03]], ["GT"], "WC");
   ajt("Batterie en cave, communication, en attente", "Batterie", 25, "Gaine ICTA Ø 25 vide, avec tire-fil", "att", [[.4, 3.62, .3], [.4, 3.62, .02], [.4, 4.1, .02], [5.4, 4.1, .02]], ["GT"], "WC");
   ajt("Arrivée de la fibre opérateur", "Fibre", 25, "Gaine ICTA Ø 25 avec tire-fil", "att", [[.3, 3.58, .5], [.1415, 3.9, .5], [-.42, 3.9, .5]], ["GT", "mac"], "Entrée", "Point d'entrée en façade à fixer avec l'opérateur.");
-  T.forEach((f, i) => { f.id = i; f.segs = f.segs.flatMap(parZone); }); return T;
+  T.forEach(f => { f.segs = f.segs.flatMap(parZone); }); T.push(...gainesAir(PLAFONDS, parZone)); T.forEach((f, i) => { f.id = i; }); return T;
 }
 // Partage les parcours du plafond entre les pièces : chaque plafond s'ouvre séparément
 function parZone(s) {
@@ -224,7 +227,7 @@ function parZone(s) {
 // Nombre de barres de 3,00 m, ouvrage par ouvrage
 export function ossature(V) {
   const L = [], aj = (id, nom, niv, profil, T) => { let e = 0, m = 0; for (let t of T) { while (t > 2.9) { e++; t -= Math.min(t, 3); } if (t > .02) m += t; } L.push({ id, nom, niv, profil, entieres: e, metres: r3(m), T }); };
-  for (const v of V) { const o = v.o, pf = { mit: "M70", fac: "F530", hab: "F530" }[o.sys] || "M48"; const T = [...v.mont.map(m => m[3] - m[1]), ...v.lignes.map(l => l[2] - l[0])]; if (T.length) aj(o.pans.join(" + "), o.pan.nom, o.niv, pf, T); }
+  for (const v of V) { const o = v.o, pf = { mit: "M70", fac: "F530", hab: "F530", vmc: "F530" }[o.sys] || "M48"; const T = [...v.mont.map(m => m[3] - m[1]), ...v.lignes.map(l => l[2] - l[0])]; if (T.length) aj(o.pans.join(" + "), o.pan.nom, o.niv, pf, T); }
   for (const { c, B } of fourrures()) aj(c.id, c.nom + ", " + c.piece.toLowerCase(), c.niv, "F530", B.map(b => Math.max(b[2] - b[0], b[3] - b[1])));
   return L;
 }
