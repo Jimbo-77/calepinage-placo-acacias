@@ -43,4 +43,4 @@ Bibliothèque : three.js (licence MIT).
 
 - Le bouton « GTL et tableaux » ouvre une vue rapprochée : appareils, capots, fils, fiche de chaque appareil et lien vers ses gaines.
 - `src/tableau.js` : appareils, ordre, calibres, références et hauteurs, repris de `index.html` du dépôt tableau-electrique-acacias. À régénérer si le tableau change.
-- `src/gtl.js` : dessin en volume. L'aspect des appareils, les profondeurs internes, le trajet des fils et le placard sont une représentation. Entraxe de 125 mm entre les rangées, déduit des hauteurs de coffret (250 mm pour 1 rangée, 625 mm pour 4).
+- `src/gtl.js` : dessin en volume. L'aspect des appareils, les profondeurs internes, le trajet des fils et le placard sont une représentation. Entraxe de 125 mm entre les rangées, selon la notice Legrand F01504.

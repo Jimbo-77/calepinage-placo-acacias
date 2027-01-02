@@ -8,7 +8,7 @@ import { COTES, RANGEES, BLOCS } from "./tableau.js";
 export const ORIG = { x: .2225, y: 3.72 }, L = 355, MOD = 17.8, X0R = (L - 18 * MOD) / 2;
 // Goulotte 0 300 68 : trois couloirs, Enedis 40 mm, courant fort 180 mm, courants faibles 85 mm
 const COUL = [[12, 52], [64, 244], [256, 341]], HGOUL = 2600, HPLAF = 2780, DG = 65, DF = 97, DP = 90;
-// Entraxe de 125 mm entre rangées, déduit des hauteurs de coffret : 250 mm pour 1 rangée, 625 mm pour 4
+// Notice Legrand F01504 : 125 mm entre rails, rail à 40,5 mm du fond, coffret de 103,5 mm de profondeur
 export const ZR = [COTES.tl[1] - 125, ...[0, 1, 2, 3].map(i => COTES.tab[1] - 125 - 125 * i)];
 const BLEU = "#2b62c4", ROUGE = "#c8352b", VERT = "#3c9a47", JAUNE = "#f0cf2d", NOIR = "#1d1e1c", VIOLET = "#8e44ad", SARC = "#158f8d", FIBRE = "#e39a1c";
 
@@ -87,9 +87,9 @@ export function creerGTL(rendu, FOUR) {
   };
   const fenR = z => [X0R - .6, z - 23, L - X0R + .6, z + 23, 1];
   coffret("GTL_TL", ...COTES.tl, [fenR(ZR[0])]); coffret("GTL_TAB", ...COTES.tab, ZR.slice(1).map(fenR));
-  const rail = z => { B("rail", 12, L - 12, z - 17.5, z + 17.5, 30.5, 32); B("rail", 12, L - 12, z + 12.5, z + 17.5, 32, 38); B("rail", 12, L - 12, z - 17.5, z - 12.5, 32, 38); for (let x = 24; x < L - 24; x += 25) B("trou", x, x + 14, z - 3, z + 3, 32, 32.3); };
+  const rail = z => { B("rail", 12, L - 12, z - 17.5, z + 17.5, 33, 34.5); B("rail", 12, L - 12, z + 12.5, z + 17.5, 34.5, 40.5); B("rail", 12, L - 12, z - 17.5, z - 12.5, 34.5, 40.5); for (let x = 24; x < L - 24; x += 25) B("trou", x, x + 14, z - 3, z + 3, 34.5, 34.8); };
   const DN = 95.5, POS = {}; // façade des appareils, bornes
-  const profil = (m, x0, x1, z) => { const s = new THREE.Shape(); [[38, -44], [82, -44], [82, -25], [DN, -22.6], [DN, 22.6], [82, 25], [82, 44], [38, 44]].forEach(([d, v], i) => i ? s.lineTo(d, v) : s.moveTo(d, v)); const q = new THREE.ExtrudeGeometry(s, { depth: x1 - x0 - 1, bevelEnabled: true, bevelThickness: .5, bevelSize: .5, bevelOffset: -.5, bevelSegments: 1 }); q.rotateY(-Math.PI / 2); q.translate(x1 - .5, z, 0); met(ou, m, mm(q)); };
+  const profil = (m, x0, x1, z) => { const s = new THREE.Shape(); [[40.5, -44], [82, -44], [82, -25], [DN, -22.6], [DN, 22.6], [82, 25], [82, 44], [40.5, 44]].forEach(([d, v], i) => i ? s.lineTo(d, v) : s.moveTo(d, v)); const q = new THREE.ExtrudeGeometry(s, { depth: x1 - x0 - 1, bevelEnabled: true, bevelThickness: .5, bevelSize: .5, bevelOffset: -.5, bevelSegments: 1 }); q.rotateY(-Math.PI / 2); q.translate(x1 - .5, z, 0); met(ou, m, mm(q)); };
   const vis = (x, z, d = 82) => { C("vis", x, z, 2.9, d - 1, d + .7); B("trou", x - 2.3, x + 2.3, z - .45, z + .45, d + .6, d + 1); B("trou", x - .45, x + .45, z - 2.3, z + 2.3, d + .6, d + 1); };
   RANGEES.forEach((r, i) => {
     const z = ZR[i]; rail(z); let x = X0R;
@@ -125,7 +125,7 @@ export function creerGTL(rendu, FOUR) {
   const ZBT = COTES.tab[0] + 24; R("vert", 40, 315, ZBT - 7, ZBT + 7, 30, 52, 2); for (let j = 0; j < 32; j++) C("vis", 48 + j * 8.3, ZBT + 1, 2.2, 52, 52.7, 8); zone("BT", 40, 315, ZBT - 8, ZBT + 8, 30, 54); zones.at(-1).userData.ouvert = 1; ou = "fixe";
 
   // ---------- Panneau Enedis
-  const [e0, e1] = COTES.pc; coffret("GTL_PC", e0, e1); plaque("plastron", [8.5, e0 + 8.5, L - 8.5, e1 - 8.5, 4], [], 36, 40, .5); R("gris", 65, 290, e0 + 12, e1 - 12, 40, 46, 3);
+  const [e0, e1] = COTES.pc; coffret("GTL_PC", e0, e1); plaque("plastron", [8.5, e0 + 8.5, L - 8.5, e1 - 8.5, 4], [], 36, 40, .5); R("gris", 52.5, 302.5, e0 + 12.5, e1 - 12.5, 40, 46, 3);
   R("blanc", 70, 198, e0 + 20, e1 - 18, 46, 92, 7, 4); R("lime", 69, 199, e0 + 19, e0 + 92, 45, 97, 8, 4); // compteur : capot bas vert
   face(78, 190, e0 + 104, e1 - 24, 92.3, (c, w, h) => { RC(c, 12, 10, w - 24, 33, 2, "#2e332f"); RC(c, 16, 14, w - 32, 25, 1, LG(c, 50, "#c9d3b4", "#b3bf9c")); T(c, "kWh", w - 20, 33, 6, { a: "right", g: 600, c: "#2c3324" }); T(c, "— — — — — —", 20, 22, 7, { a: "left", g: 700, c: "#2c3324", w: w - 42 }); RC(c, 16, 52, 18, 9, 4.5, "#e9ebe6", "#9fa49c", .5); T(c, "−", 25, 56.5, 9); RC(c, 39, 52, 18, 9, 4.5, "#e9ebe6", "#9fa49c", .5); T(c, "+", 48, 56.5, 9); C2(c, w - 24, 56.5, 1.8, "#d22f27"); for (let i = 0; i < 36; i++) { c.fillStyle = "#262724"; c.fillRect(17 + i * 2.1, 72, (i * 7 % 3 + 1) * .45, 9); } T(c, "Compteur communicant", 17, 89, 5, { a: "left", g: 500 }); }, 5);
   face(86, 182, e0 + 42, e0 + 74, 97.3, (c, w, h) => T(c, "Linky", w / 2, h / 2, 19, { g: 700, c: "#4c5a10" }), 5); zone("LINKY", 69, 199, e0 + 19, e1 - 18, 40, 99);
